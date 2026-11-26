@@ -10,6 +10,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from models.usuario import TIPOS_USUARIO
+
 CSS_PATH = Path(__file__).resolve().parent / "assets" / "style.css"
 
 # Valores de domínio usados apenas para montar seletores. Não são registros.
@@ -21,7 +23,6 @@ STATUS_OBJETO = [
     "Devolvido",
 ]
 STATUS_ANALISE = ["Pendente", "Aprovada", "Recusada"]
-TIPOS_USUARIO = ["Aluno", "Servidor", "Funcionário", "Visitante"]
 
 
 def aplicar_estilo() -> None:

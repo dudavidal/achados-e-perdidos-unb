@@ -19,12 +19,30 @@ Depois abra o endereço que aparecer no terminal, normalmente `http://localhost:
 
 Se o ambiente virtual já estiver ativo, pode pular os dois primeiros comandos. Para encerrar o app, dá um `Ctrl+C` no terminal.
 
+## Banco de dados
+
+Crie o banco no MySQL e rode o script `sql/01_schema.sql`. O nome padrão usado pelo app é `achados_e_perdidos`.
+
+Configure a conexão no terminal antes de abrir o Streamlit:
+
+```powershell
+$env:DB_HOST="localhost"
+$env:DB_PORT="3306"
+$env:DB_USER="root"
+$env:DB_PASSWORD="sua_senha"
+$env:DB_NAME="achados_e_perdidos"
+```
+
+Os mesmos nomes estão em `.env.example`. Sem isso, o app abre normalmente, mas os botões de usuário avisam que não foi possível conectar.
+
 ## Onde está cada coisa
 
 - `src/main.py` — abre o app e monta o menu.
 - `src/pages/` — telas de usuários, objetos, registros, reivindicações, cadastros auxiliares e consultas.
+- `src/models/`, `src/services/`, `src/repositories/` e `src/database/` — camada de dados.
 - `sql/` — schema, views, procedures, triggers e dados do banco.
-- `src/database/`, `src/models/`, `src/repositories/` e `src/services/` — camada de dados.
+
+O CRUD de **Usuário** está implementado e serve de modelo para as outras entidades. Os demais formulários seguem apenas visuais por enquanto.
 
 ## Equipe
 

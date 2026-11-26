@@ -1,7 +1,9 @@
-"""Telas de usuários (entidade Usuario) e vínculo de funcionários."""
+"""CRUD de Usuário (exemplo) e vínculo de funcionários (ainda visual)."""
 
 from pathlib import Path
 import sys
+
+from typing import Any
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
@@ -10,6 +12,7 @@ if str(BASE_DIR) not in sys.path:
 import streamlit as st
 
 import ui
+from services import usuario_service
 
 TITULO = "Usuários e funcionários"
 DESCRICAO = (
@@ -17,11 +20,53 @@ DESCRICAO = (
     "funcionários com os postos de coleta."
 )
 
+COLUNAS_USUARIO = ["ID", "Nome", "CPF", "E-mail", "Telefone", "Tipo"]
+CHAVES_EDICAO = (
+    "usr_edit_nome",
+    "usr_edit_cpf",
+    "usr_edit_email",
+    "usr_edit_telefone",
+    "usr_edit_tipo",
+)
+
+
+def linhas_usuario(usuarios: list[Any]) -> list[dict[str, Any]]:
+    """Formata objetos Usuario para a tabela."""
+    return [
+        {
+            "ID": usuario.id_usuario,
+            "Nome": usuario.nome,
+            "CPF": usuario.cpf or "",
+            "E-mail": usuario.email,
+            "Telefone": usuario.telefone or "",
+            "Tipo": usuario.tipo_usuario,
+        }
+        for usuario in usuarios
+    ]
+
+
+def mostrar_usuarios(linhas: list[dict[str, Any]]) -> None:
+    if not linhas:
+        ui.tabela_vazia(COLUNAS_USUARIO, "Nenhum usuário encontrado.")
+        return
+    st.dataframe(linhas, hide_index=True, width="stretch")
+    st.caption(f"{len(linhas)} usuário(s) encontrado(s).")
+
+
+def erro_banco(acao: str, erro: Exception) -> None:
+    st.error(f"Não foi possível {acao} no banco: {erro}")
+
+
 ui.cabecalho(TITULO, DESCRICAO)
 
 aba_usuarios, aba_funcionarios = st.tabs(["Usuários", "Funcionários"])
 
 with aba_usuarios:
+    st.caption(
+        "Exemplo de CRUD completo: tela → serviço → repositório → MySQL. "
+        "Serve de modelo para as outras entidades."
+    )
+
     with ui.cartao("consulta_usuarios"):
         st.subheader("Consultar usuários", anchor=False)
         col_nome, col_email, col_tipo = st.columns(3)
@@ -32,77 +77,147 @@ with aba_usuarios:
         with col_tipo:
             filtro_tipo = st.selectbox(
                 "Tipo de usuário",
-                ["Todos"] + ui.TIPOS_USUARIO,
+                ["Todos"] + list(ui.TIPOS_USUARIO),
                 key="usr_filtro_tipo",
             )
+
+        linhas: list[dict[str, Any]] = []
         if st.button("Consultar", icon=":material/search:", key="usr_consultar"):
-            ui.aviso_integracao("Consulta de usuários")
-        ui.tabela_vazia(
-            ["ID", "Nome", "CPF", "E-mail", "Telefone", "Tipo"],
-            "Nenhum usuário carregado.",
-        )
+            try:
+                usuarios = usuario_service.listar(
+                    {
+                        "nome": filtro_nome,
+                        "email": filtro_email,
+                        "tipo_usuario": (
+                            "" if filtro_tipo == "Todos" else filtro_tipo
+                        ),
+                    }
+                )
+                linhas = linhas_usuario(usuarios)
+            except Exception as erro:
+                erro_banco("consultar", erro)
+        mostrar_usuarios(linhas)
 
     with ui.cartao("cadastro_usuario"):
         st.subheader("Cadastrar usuário", anchor=False)
-        st.caption(
-            "Cadastro da entidade Usuario. Não é cadastro de conta nem de senha: "
-            "a autenticação não faz parte desta interface."
-        )
+        st.caption("Cadastro da entidade Usuario. Não é conta nem senha.")
         with st.form("form_cadastro_usuario"):
             nome = st.text_input("Nome completo *", key="usr_nome")
-            cpf = st.text_input("CPF", placeholder="Somente números", key="usr_cpf")
+            cpf = st.text_input("CPF", placeholder="11 números", key="usr_cpf")
             email = st.text_input("E-mail *", key="usr_email")
             telefone = st.text_input("Telefone", key="usr_telefone")
-            tipo = st.selectbox("Tipo de usuário *", ui.TIPOS_USUARIO, key="usr_tipo")
+            tipo = st.selectbox(
+                "Tipo de usuário *", list(ui.TIPOS_USUARIO), key="usr_tipo"
+            )
             salvar = st.form_submit_button(
                 "Cadastrar", type="primary", width="stretch", key="usr_salvar"
             )
 
         if salvar:
-            ui.validar_e_informar(
-                "Cadastro de usuário",
-                obrigatorios={"Nome completo": nome, "E-mail": email, "Tipo de usuário": tipo},
-                numericos={"CPF": cpf},
-            )
+            try:
+                id_novo = usuario_service.criar(
+                    {
+                        "nome": nome,
+                        "cpf": cpf,
+                        "email": email,
+                        "telefone": telefone,
+                        "tipo_usuario": tipo,
+                    }
+                )
+                st.success(f"Usuário cadastrado com o ID {id_novo}.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("cadastrar", erro)
 
     with ui.cartao("edicao_usuario"):
         st.subheader("Editar ou excluir usuário", anchor=False)
         id_usuario = ui.campo_id("ID do usuário", "usr_id", obrigatorio=True)
+
         if st.button("Carregar dados", key="usr_carregar"):
-            ui.validar_e_informar(
-                "Carregamento do usuário",
-                obrigatorios={"ID do usuário": id_usuario},
-                numericos={"ID do usuário": id_usuario},
-            )
+            try:
+                usuario = usuario_service.buscar(id_usuario)
+                if usuario is None:
+                    st.warning("Nenhum usuário encontrado com esse ID.")
+                else:
+                    for chave in CHAVES_EDICAO:
+                        st.session_state.pop(chave, None)
+                    st.session_state["usuario_em_edicao"] = usuario.to_dict()
+                    st.info("Dados carregados. Altere os campos e salve.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("carregar o usuário", erro)
+
+        usuario_edicao = st.session_state.get("usuario_em_edicao", {})
+        opcoes_tipo = list(ui.TIPOS_USUARIO)
+        tipo_atual = usuario_edicao.get("tipo_usuario") or opcoes_tipo[0]
+        indice_tipo = (
+            opcoes_tipo.index(tipo_atual) if tipo_atual in opcoes_tipo else 0
+        )
+
         with st.form("form_edicao_usuario"):
-            nome_edicao = st.text_input("Nome completo *", key="usr_edit_nome")
-            cpf_edicao = st.text_input("CPF", key="usr_edit_cpf")
-            email_edicao = st.text_input("E-mail *", key="usr_edit_email")
-            telefone_edicao = st.text_input("Telefone", key="usr_edit_telefone")
+            nome_edicao = st.text_input(
+                "Nome completo *",
+                value=usuario_edicao.get("nome", ""),
+                key="usr_edit_nome",
+            )
+            cpf_edicao = st.text_input(
+                "CPF", value=usuario_edicao.get("cpf") or "", key="usr_edit_cpf"
+            )
+            email_edicao = st.text_input(
+                "E-mail *", value=usuario_edicao.get("email", ""), key="usr_edit_email"
+            )
+            telefone_edicao = st.text_input(
+                "Telefone",
+                value=usuario_edicao.get("telefone") or "",
+                key="usr_edit_telefone",
+            )
             tipo_edicao = st.selectbox(
-                "Tipo de usuário *", ui.TIPOS_USUARIO, key="usr_edit_tipo"
+                "Tipo de usuário *",
+                opcoes_tipo,
+                index=indice_tipo,
+                key="usr_edit_tipo",
             )
             salvar_edicao = st.form_submit_button(
-                "Salvar alterações", type="primary", width="stretch", key="usr_edit_salvar"
+                "Salvar alterações",
+                type="primary",
+                width="stretch",
+                key="usr_edit_salvar",
             )
 
         if salvar_edicao:
-            ui.validar_e_informar(
-                "Edição de usuário",
-                obrigatorios={
-                    "ID do usuário": id_usuario,
-                    "Nome completo": nome_edicao,
-                    "E-mail": email_edicao,
-                    "Tipo de usuário": tipo_edicao,
-                },
-                numericos={"ID do usuário": id_usuario, "CPF": cpf_edicao},
-            )
+            try:
+                atualizado = usuario_service.atualizar(
+                    id_usuario,
+                    {
+                        "nome": nome_edicao,
+                        "cpf": cpf_edicao,
+                        "email": email_edicao,
+                        "telefone": telefone_edicao,
+                        "tipo_usuario": tipo_edicao,
+                    },
+                )
+                if atualizado:
+                    st.success("Dados do usuário atualizados.")
+                else:
+                    st.warning("Nenhum usuário encontrado com esse ID.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("atualizar o usuário", erro)
+
         if ui.confirmar_exclusao("usuario", "Excluir usuário"):
-            ui.validar_e_informar(
-                "Exclusão de usuário",
-                obrigatorios={"ID do usuário": id_usuario},
-                numericos={"ID do usuário": id_usuario},
-            )
+            try:
+                if usuario_service.excluir(id_usuario):
+                    st.success("Usuário excluído.")
+                    st.session_state.pop("usuario_em_edicao", None)
+                else:
+                    st.warning("Nenhum usuário encontrado com esse ID.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("excluir o usuário", erro)
 
 with aba_funcionarios:
     with ui.cartao("vinculo_funcionario"):
@@ -153,10 +268,15 @@ with aba_funcionarios:
         with st.form("form_edicao_funcionario"):
             id_usuario_edicao = ui.campo_id("ID do usuário", "func_edit_usuario", True)
             id_posto_edicao = ui.campo_id("ID do posto", "func_edit_posto", True)
-            matricula_edicao = st.text_input("Matrícula do servidor *", key="func_edit_matricula")
+            matricula_edicao = st.text_input(
+                "Matrícula do servidor *", key="func_edit_matricula"
+            )
             cargo_edicao = st.text_input("Cargo *", key="func_edit_cargo")
             salvar_edicao = st.form_submit_button(
-                "Salvar alterações", type="primary", width="stretch", key="func_edit_salvar"
+                "Salvar alterações",
+                type="primary",
+                width="stretch",
+                key="func_edit_salvar",
             )
 
         if salvar_edicao:
