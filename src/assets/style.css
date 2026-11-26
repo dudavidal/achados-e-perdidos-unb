@@ -13,220 +13,44 @@
   --sombra: 0 12px 30px rgba(41, 59, 53, 0.10);
 }
 
-.st-key-auth_page {
-  background: var(--fundo);
-  border-radius: var(--raio);
-  padding: 2rem 2.5rem 1rem;
+/* Marca na barra lateral */
+.st-key-nav_brand {
+  padding: 0.75rem 0 0.25rem;
 }
-
-.st-key-auth_brand {
-  background: var(--branco);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
-  padding: 2.25rem 2rem;
-  box-shadow: var(--sombra);
-}
-.st-key-auth_brand h1 {
-  color: var(--azul) !important;
-}
-.st-key-auth_brand h2,
-.st-key-auth_brand h3 {
-  color: var(--verde) !important;
-}
-.st-key-auth_brand p,
-.st-key-auth_brand label {
-  color: var(--texto) !important;
-}
-.st-key-auth_logo_box {
-  padding: 0.5rem 0;
-  width: fit-content;
-}
-.st-key-auth_logo_box img {
+.st-key-nav_brand img {
   border-radius: 0;
 }
-.st-key-auth_brand .st-key-auth_acoes,
-.st-key-auth_brand .st-key-auth_acoes * {
-  color: var(--verde) !important;
-}
-
-.st-key-auth_card {
-  background: var(--branco);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
-  padding: 2.25rem;
-  box-shadow: var(--sombra);
-}
-.st-key-auth_card h1,
-.st-key-auth_card h2,
-.st-key-auth_card h3,
-.st-key-auth_card label,
-.st-key-auth_card p {
-  color: var(--texto) !important;
-}
-.st-key-auth_card input {
-  background: var(--branco);
-  color: var(--texto);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio-pequeno);
-  padding: 0.55rem 0.7rem;
-}
-.st-key-auth_card input::placeholder {
-  color: #83968C;
-}
-.st-key-auth_hint,
-.st-key-auth_hint * {
+.st-key-nav_brand small {
   color: var(--texto-suave) !important;
-  font-size: 0.82rem;
 }
 
-.st-key-auth_card .st-key-btn_entrar button,
-.st-key-auth_card .st-key-btn_cadastrar button {
-  background: var(--verde) !important;
-  color: #FFFFFF !important;
-  border: none !important;
-  border-radius: 10px;
-  min-height: 44px;
-  font-weight: 700;
-  font-size: 16px;
-  text-align: center;
-  transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-}
-.st-key-auth_card .st-key-btn_entrar button:hover,
-.st-key-auth_card .st-key-btn_cadastrar button:hover {
-  background: var(--verde-escuro) !important;
-  color: #FFFFFF !important;
-  transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(82, 121, 111, 0.28);
-}
-.st-key-auth_card .st-key-btn_entrar button:focus,
-.st-key-auth_card .st-key-btn_entrar button:active,
-.st-key-auth_card .st-key-btn_cadastrar button:focus,
-.st-key-auth_card .st-key-btn_cadastrar button:active {
-  color: #FFFFFF !important;
-}
-.st-key-auth_card .st-key-btn_entrar button p,
-.st-key-auth_card .st-key-btn_entrar button span,
-.st-key-auth_card .st-key-btn_entrar button div,
-.st-key-auth_card .st-key-btn_cadastrar button p,
-.st-key-auth_card .st-key-btn_cadastrar button span,
-.st-key-auth_card .st-key-btn_cadastrar button div {
-  color: #FFFFFF !important;
-  font-weight: 700;
-  font-size: 16px;
-  text-align: center;
-}
-
-.st-key-auth_card .st-key-btn_entrar button:focus-visible,
-.st-key-auth_card .st-key-btn_cadastrar button:focus-visible {
-  outline: 3px solid rgba(82, 121, 111, 0.28);
-  outline-offset: 2px;
-}
-
-.st-key-auth_footer {
-  margin-top: 1.25rem;
-}
-.st-key-auth_footer,
-.st-key-auth_footer * {
-  font-size: 0.82rem;
-}
-.st-key-auth_footer a {
-  color: var(--verde) !important;
-  font-size: 0.9rem !important;
-  font-weight: 600;
-  text-decoration: none;
-}
-.st-key-auth_footer a:hover {
-  color: var(--verde-escuro) !important;
-}
-
-/* Página principal */
-.st-key-home_page {
-  background: var(--fundo);
-  border-radius: var(--raio);
-  padding: 2rem 2.5rem 1.5rem;
-}
-
-.st-key-home_brand,
-.st-key-home_card_acesso {
+/* Página inicial */
+.st-key-inicio_brand {
   background: var(--branco);
   border: 1px solid var(--borda);
   border-radius: var(--raio);
   box-shadow: var(--sombra);
+  padding: 1.5rem 1.75rem;
+  margin-bottom: 1.25rem;
 }
-.st-key-home_brand {
-  padding: 1.25rem 1.5rem;
-}
-.st-key-home_card_acesso {
-  padding: 1.75rem;
-}
-
-.st-key-home_brand h1,
-.st-key-home_nav h1 {
+.st-key-inicio_brand h1 {
   color: var(--azul) !important;
-}
-.st-key-home_brand h1 {
   margin: 0 !important;
-  text-align: center !important;
 }
-.st-key-home_brand h2,
-.st-key-home_brand h3,
-.st-key-home_card_acesso h2,
-.st-key-home_card_acesso h3,
-.st-key-home_secao_areas h2,
-.st-key-home_secao_areas h3 {
-  color: var(--verde) !important;
-}
-.st-key-home_brand p,
-.st-key-home_card_acesso p,
-.st-key-home_brand small,
-.st-key-home_nav small {
+.st-key-inicio_brand p,
+.st-key-inicio_passos p {
   color: var(--texto) !important;
 }
-.st-key-home_brand img {
+.st-key-inicio_brand img {
   border-radius: 0;
 }
+.st-key-inicio_secao_areas h2,
+.st-key-inicio_secao_areas h3 {
+  color: var(--verde) !important;
+}
 
-.st-key-home_btn_acesso a {
+[class*="st-key-inicio_area_"] a {
   display: flex !important;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 100% !important;
-  min-height: 44px;
-  padding: 0.6rem 1rem;
-  background: var(--verde) !important;
-  color: #FFFFFF !important;
-  border: none !important;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 16px;
-  text-align: center;
-  text-decoration: none;
-  transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-}
-.st-key-home_btn_acesso a:hover,
-.st-key-home_btn_acesso a:focus,
-.st-key-home_btn_acesso a:active {
-  background: var(--verde-escuro) !important;
-  color: #FFFFFF !important;
-  transform: translateY(-1px);
-  box-shadow: 0 10px 22px rgba(82, 121, 111, 0.28);
-}
-.st-key-home_btn_acesso a p,
-.st-key-home_btn_acesso a span,
-.st-key-home_btn_acesso a div {
-  color: #FFFFFF !important;
-  font-weight: 700;
-  font-size: 16px;
-  text-align: center;
-}
-.st-key-home_btn_acesso a:focus-visible {
-  outline: 3px solid rgba(82, 121, 111, 0.28);
-  outline-offset: 2px;
-}
-
-[class*="st-key-home_area_"] a {
-  display: flex;
   align-items: center;
   box-sizing: border-box;
   gap: 0.6rem;
@@ -236,69 +60,120 @@
   background: var(--branco);
   color: var(--verde) !important;
   border: 1px solid var(--borda);
-  border-radius: 10px;
+  border-radius: var(--raio-pequeno);
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-[class*="st-key-home_area_"] a:hover {
+[class*="st-key-inicio_area_"] a:hover {
   background: var(--verde-claro);
   color: var(--verde-escuro) !important;
   border-color: var(--verde-claro);
 }
-[class*="st-key-home_area_"] a [data-testid="stIconMaterial"] {
+[class*="st-key-inicio_area_"] a [data-testid="stIconMaterial"] {
   font-size: 22px;
   line-height: 1;
   flex: none;
 }
-[class*="st-key-home_area_"] a p,
-[class*="st-key-home_area_"] a span,
-[class*="st-key-home_area_"] a div {
+[class*="st-key-inicio_area_"] a p,
+[class*="st-key-inicio_area_"] a span,
+[class*="st-key-inicio_area_"] a div {
   color: inherit !important;
   font-size: 15px;
   font-weight: 600;
 }
 
-.st-key-home_nav a {
+/* Cabeçalho e cartões das telas internas */
+.st-key-page_header,
+[class*="st-key-page_card_"] {
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--sombra);
+  margin-bottom: 1.25rem;
+}
+.st-key-page_header h1 {
+  color: var(--azul) !important;
+  margin: 0 !important;
+}
+.st-key-page_header small,
+[class*="st-key-page_card_"] p,
+[class*="st-key-page_card_"] label {
   color: var(--texto) !important;
-  border-radius: 10px;
 }
-.st-key-home_nav a:hover {
-  background: var(--verde-claro) !important;
-  color: var(--verde-escuro) !important;
+[class*="st-key-page_card_"] h2,
+[class*="st-key-page_card_"] h3 {
+  color: var(--verde) !important;
 }
-.st-key-home_nav a p,
-.st-key-home_nav a span,
-.st-key-home_nav a div {
-  color: inherit !important;
+[class*="st-key-page_card_"] hr {
+  border-color: var(--borda);
 }
 
-.st-key-home_footer {
+/* Formulários e botões padronizados */
+[class*="st-key-page_card_"] input,
+[class*="st-key-page_card_"] textarea {
+  background: var(--branco);
+  color: var(--texto);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pequeno);
+}
+[class*="st-key-page_card_"] input::placeholder,
+[class*="st-key-page_card_"] textarea::placeholder {
+  color: #83968C;
+}
+[class*="st-key-page_card_"] button[kind="primary"],
+[class*="st-key-page_card_"] .stFormSubmitButton button {
+  background: var(--verde) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  border-radius: var(--raio-pequeno);
+  min-height: 42px;
+  font-weight: 700;
+  font-size: 15px;
+}
+[class*="st-key-page_card_"] button[kind="primary"] p,
+[class*="st-key-page_card_"] button[kind="primary"] span,
+[class*="st-key-page_card_"] button[kind="primary"] div,
+[class*="st-key-page_card_"] .stFormSubmitButton button p,
+[class*="st-key-page_card_"] .stFormSubmitButton button span,
+[class*="st-key-page_card_"] .stFormSubmitButton button div {
+  color: #FFFFFF !important;
+  font-weight: 700;
+}
+[class*="st-key-page_card_"] button[kind="primary"]:hover,
+[class*="st-key-page_card_"] .stFormSubmitButton button:hover {
+  background: var(--verde-escuro) !important;
+}
+[class*="st-key-page_card_"] button[kind="secondary"]:hover {
+  border-color: var(--verde) !important;
+  color: var(--verde-escuro) !important;
+}
+
+/* Rodapé */
+.st-key-page_footer {
   margin-top: 1.25rem;
 }
-.st-key-home_footer,
-.st-key-home_footer * {
+.st-key-page_footer,
+.st-key-page_footer * {
   font-size: 0.82rem;
+  color: var(--texto-suave) !important;
 }
 
 @media (max-width: 1024px) {
-  .st-key-home_page [data-testid="stColumn"] {
+  .st-key-inicio_brand [data-testid="stColumn"],
+  [class*="st-key-page_card_"] [data-testid="stColumn"] {
     flex: 1 1 100% !important;
     min-width: 100% !important;
   }
 }
 
 @media (max-width: 640px) {
-  .st-key-auth_page,
-  .st-key-home_page {
-    padding: 1rem 0.75rem;
-  }
-  .st-key-auth_brand,
-  .st-key-auth_card,
-  .st-key-home_brand,
-  .st-key-home_card_acesso {
-    padding: 1.5rem 1.25rem;
+  .st-key-inicio_brand,
+  .st-key-page_header,
+  [class*="st-key-page_card_"] {
+    padding: 1.25rem 1rem;
     border-radius: 12px;
   }
 }
