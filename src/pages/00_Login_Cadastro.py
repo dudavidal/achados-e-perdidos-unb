@@ -1,11 +1,18 @@
 import re
 from pathlib import Path
+import sys
 
 import streamlit as st
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+import sessao
+import ui
+from repositories import memoria
 from repositories.usuario_repository import autenticar, cadastrar
 
-BASE_DIR = Path(__file__).resolve().parent.parent
 LOGO_PATH = BASE_DIR / "assets" / "logo_unb.jpg"
 CSS_PATH = BASE_DIR / "assets" / "style.css"
 
@@ -86,7 +93,15 @@ def aba_entrar() -> None:
         if erro:
             st.warning(erro)
         elif autenticar(texto(email), senha):
-            st.success("Login efetivado.")
+            # A autenticação definitiva ainda retorna False; quando o repositories
+            # definitivo passar a validar credenciais, a sessão é iniciada aqui.
+            usuario = memoria.buscar_usuario_por_email(texto(email))
+            if usuario:
+                sessao.entrar(usuario["id_usuario"])
+                st.success("Login efetivado.")
+                st.page_link("main.py", label="Ir para a página inicial", icon=":material/home:")
+            else:
+                st.error("Usuário autenticado, mas não localizado para iniciar a sessão.")
         else:
             st.info("Login não efetivado: banco de dados ainda não integrado.")
 
@@ -230,6 +245,7 @@ def main() -> None:
             label="Voltar à página inicial",
             icon=":material/arrow_back:",
         )
+        ui.painel_dev()
         st.caption("Projeto acadêmico — Universidade de Brasília")
 
 

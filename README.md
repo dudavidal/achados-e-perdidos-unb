@@ -74,6 +74,23 @@ O modelo proposto possui 13 entidades: Usuario, Local, PostoColeta, Funcionario,
 
 ## Instalação e execução
 
+```bash
+pip install -r requirements.txt
+streamlit run src/main.py
+```
+
+Para testar as áreas restritas sem banco de dados, ative o modo de desenvolvimento
+isolado (desabilitado por padrão):
+
+```bash
+# Windows (PowerShell)
+$env:SIPA_DEV_MODE = "1"
+streamlit run src/main.py
+```
+
+Depois, expanda **Modo desenvolvimento (isolado)** na barra lateral, escolha um usuário
+e clique em **Ativar sessão**. O login real continua retornando "banco de dados ainda não
+integrado" até a integração da persistência.
 
 ## Documentação
 

@@ -282,6 +282,66 @@
   font-size: 0.82rem;
 }
 
+/* Telas internas */
+.st-key-page_header,
+[class*="st-key-page_card_"] {
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--sombra);
+  margin-bottom: 1.25rem;
+}
+.st-key-page_header h1 {
+  color: var(--azul) !important;
+  margin: 0 !important;
+}
+.st-key-page_header small,
+[class*="st-key-page_card_"] p,
+[class*="st-key-page_card_"] label {
+  color: var(--texto) !important;
+}
+[class*="st-key-page_card_"] h2,
+[class*="st-key-page_card_"] h3 {
+  color: var(--verde) !important;
+}
+[class*="st-key-page_card_"] button[kind="primary"],
+[class*="st-key-page_card_"] .stFormSubmitButton button {
+  background: var(--verde) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  border-radius: 10px;
+  min-height: 42px;
+  font-weight: 700;
+  font-size: 15px;
+}
+[class*="st-key-page_card_"] button[kind="primary"] p,
+[class*="st-key-page_card_"] button[kind="primary"] span,
+[class*="st-key-page_card_"] button[kind="primary"] div,
+[class*="st-key-page_card_"] .stFormSubmitButton button p,
+[class*="st-key-page_card_"] .stFormSubmitButton button span,
+[class*="st-key-page_card_"] .stFormSubmitButton button div {
+  color: #FFFFFF !important;
+  font-weight: 700;
+}
+[class*="st-key-page_card_"] button[kind="primary"]:hover,
+[class*="st-key-page_card_"] .stFormSubmitButton button:hover {
+  background: var(--verde-escuro) !important;
+}
+.st-key-page_nav a {
+  color: var(--texto) !important;
+  border-radius: 10px;
+}
+.st-key-page_nav a:hover {
+  background: var(--verde-claro) !important;
+  color: var(--verde-escuro) !important;
+}
+.st-key-page_nav a p,
+.st-key-page_nav a span,
+.st-key-page_nav a div {
+  color: inherit !important;
+}
+
 @media (max-width: 1024px) {
   .st-key-home_page [data-testid="stColumn"] {
     flex: 1 1 100% !important;
