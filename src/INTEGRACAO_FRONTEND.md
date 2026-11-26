@@ -26,7 +26,7 @@ Na tela de Usuários:
 - **Cadastrar** chama `usuario_service.criar()` e mostra o ID gerado pelo banco.
 - **Carregar dados** chama `usuario_service.buscar()` e preenche o formulário de edição.
 - **Salvar alterações** chama `usuario_service.atualizar()`.
-- **Excluir** chama `usuario_service.excluir()` após confirmação visual.
+- **Excluir** fica em um card separado: informa o ID, clica em **Ver dados** para conferir as informações e depois escolhe **Excluir usuário** ou **Cancelar**. A exclusão usa o ID do registro conferido e chama `usuario_service.excluir()`.
 
 Erros de validação aparecem como `st.warning`; erros de banco aparecem como `st.error`. Não há dado semeado nem sucesso simulado.
 

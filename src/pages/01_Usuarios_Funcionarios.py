@@ -131,7 +131,7 @@ with aba_usuarios:
                 erro_banco("cadastrar", erro)
 
     with ui.cartao("edicao_usuario"):
-        st.subheader("Editar ou excluir usuário", anchor=False)
+        st.subheader("Editar usuário", anchor=False)
         id_usuario = ui.campo_id("ID do usuário", "usr_id", obrigatorio=True)
 
         if st.button("Carregar dados", key="usr_carregar"):
@@ -207,17 +207,56 @@ with aba_usuarios:
             except Exception as erro:
                 erro_banco("atualizar o usuário", erro)
 
-        if ui.confirmar_exclusao("usuario", "Excluir usuário"):
+    with ui.cartao("exclusao_usuario"):
+        st.subheader("Excluir usuário", anchor=False)
+        st.caption("Informe o ID da consulta e confira os dados antes de excluir.")
+        id_exclusao = ui.campo_id("ID do usuário", "usr_excluir_id", obrigatorio=True)
+        if st.button("Ver dados", icon=":material/visibility:", key="usr_ver_excluir"):
             try:
-                if usuario_service.excluir(id_usuario):
-                    st.success("Usuário excluído.")
-                    st.session_state.pop("usuario_em_edicao", None)
-                else:
+                usuario = usuario_service.buscar(id_exclusao)
+                if usuario is None:
+                    st.session_state.pop("usuario_para_excluir", None)
                     st.warning("Nenhum usuário encontrado com esse ID.")
+                else:
+                    st.session_state["usuario_para_excluir"] = usuario.to_dict()
             except ValueError as erro:
                 st.warning(str(erro))
             except Exception as erro:
-                erro_banco("excluir o usuário", erro)
+                erro_banco("carregar o usuário", erro)
+
+        usuario_exclusao = st.session_state.get("usuario_para_excluir", {})
+        if usuario_exclusao:
+            st.info(
+                f"ID {usuario_exclusao['id_usuario']} · {usuario_exclusao['nome']} · "
+                f"CPF {usuario_exclusao['cpf'] or '-'} · "
+                f"E-mail {usuario_exclusao['email']} · "
+                f"Telefone {usuario_exclusao['telefone'] or '-'} · "
+                f"Tipo {usuario_exclusao['tipo_usuario']}"
+            )
+            col_excluir, col_cancelar = st.columns(2)
+            with col_excluir:
+                excluir = st.button(
+                    "Excluir usuário", icon=":material/delete:", key="usr_excluir"
+                )
+            with col_cancelar:
+                cancelar = st.button("Cancelar", key="usr_cancelar_excluir")
+
+            if cancelar:
+                st.session_state.pop("usuario_para_excluir", None)
+                st.info("Exclusão cancelada. Nenhum dado foi alterado.")
+            elif excluir:
+                try:
+                    id_alvo = usuario_exclusao["id_usuario"]
+                    if usuario_service.excluir(id_alvo):
+                        st.success(f"Usuário {id_alvo} excluído.")
+                        st.session_state.pop("usuario_para_excluir", None)
+                        st.session_state.pop("usuario_em_edicao", None)
+                    else:
+                        st.warning("Nenhum usuário encontrado com esse ID.")
+                except ValueError as erro:
+                    st.warning(str(erro))
+                except Exception as erro:
+                    erro_banco("excluir o usuário", erro)
 
 with aba_funcionarios:
     with ui.cartao("vinculo_funcionario"):

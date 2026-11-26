@@ -97,7 +97,7 @@ def tabela_vazia(colunas: list[str], mensagem: str) -> None:
 
 
 def confirmar_exclusao(chave: str, rotulo: str = "Excluir") -> bool:
-    """Confirmação visual; a exclusão real depende do CRUD dos integrantes."""
+    """Confirmação visual das telas que ainda não têm CRUD."""
     confirmado = st.checkbox("Confirmo a exclusão deste registro", key=f"conf_{chave}")
     return st.button(
         rotulo,

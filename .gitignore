@@ -1,0 +1,15 @@
+# Ambiente virtual
+.venv/
+venv/
+
+# Cache do Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Credenciais
+.env
+.streamlit/secrets.toml
+
+# Cache de testes
+.pytest_cache/
