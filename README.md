@@ -19,6 +19,7 @@ O objetivo é centralizar os registros de objetos perdidos e encontrados nos cam
 ## Tecnologias 
 
 - Python
+- Streamlit — Streamlit is an open-source Python framework for building interactive data apps, dashboards, and AI tools without writing separate frontend or API code.
 
 ## Arquitetura
 
