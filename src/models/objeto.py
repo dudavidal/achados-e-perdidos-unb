@@ -1,11 +1,18 @@
 """Modelo da entidade Objeto (espelho da tabela Objeto do schema)."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 COLUNAS = (
-    "id_objeto", "id_categoria", "titulo", "descricao", "marca", "cor",
-    "status", "data_cadastro",
+    "id_objeto",
+    "id_categoria",
+    "titulo",
+    "descricao",
+    "marca",
+    "cor",
+    "status",
+    "data_cadastro",
 )
 
 
@@ -18,10 +25,7 @@ class Objeto:
     marca: str | None = None
     cor: str | None = None
     status: str = "Registrado"
-    data_cadastro: Any = None
-    # Só para exibição: vêm do JOIN com Categoria e da contagem de Anexo.
-    nome_categoria: str = ""
-    qtd_fotos: int = 0
+    data_cadastro: datetime | None = None
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> "Objeto":
@@ -33,12 +37,10 @@ class Objeto:
             descricao=row.get("descricao") or None,
             marca=row.get("marca") or None,
             cor=row.get("cor") or None,
-            status=row.get("status") or "",
+            status=row.get("status") or "Registrado",
             data_cadastro=row.get("data_cadastro"),
-            nome_categoria=row.get("nome_categoria") or "",
-            qtd_fotos=row.get("qtd_fotos") or 0,
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Representação plana para tabelas e pré-preenchimento de formulários."""
+        """Representação plana para tabelas e formulários."""
         return {coluna: getattr(self, coluna) for coluna in COLUNAS}

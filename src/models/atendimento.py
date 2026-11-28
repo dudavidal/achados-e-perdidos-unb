@@ -1,14 +1,16 @@
-"""Modelo da entidade Atendimento (espelho da tabela Atendimento do schema).
-
-Um atendimento é gerado quando um funcionário aprova ou recusa uma reivindicação.
-"""
+"""Modelo da entidade Atendimento (espelho da tabela Atendimento)."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 COLUNAS = (
-    "id_atendimento", "id_reivindicacao", "id_funcionario",
-    "data_atendimento", "resultado", "observacao",
+    "id_atendimento",
+    "id_reivindicacao",
+    "id_funcionario",
+    "data_atendimento",
+    "resultado",
+    "observacao",
 )
 
 
@@ -17,7 +19,7 @@ class Atendimento:
     id_atendimento: int | None = None
     id_reivindicacao: int | None = None
     id_funcionario: int | None = None
-    data_atendimento: Any = None
+    data_atendimento: datetime | None = None
     resultado: str = ""
     observacao: str | None = None
 
@@ -34,5 +36,5 @@ class Atendimento:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Representação plana para tabelas."""
+        """Representação plana para tabelas e formulários."""
         return {coluna: getattr(self, coluna) for coluna in COLUNAS}

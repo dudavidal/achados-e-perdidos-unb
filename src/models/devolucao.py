@@ -1,11 +1,15 @@
-"""Modelo da entidade Devolucao (espelho da tabela Devolucao do schema)."""
+"""Modelo da entidade Devolucao (espelho da tabela Devolucao)."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 COLUNAS = (
-    "id_devolucao", "id_reivindicacao", "id_funcionario_responsavel",
-    "descricao", "data_devolucao",
+    "id_devolucao",
+    "id_reivindicacao",
+    "id_funcionario_responsavel",
+    "descricao",
+    "data_devolucao",
 )
 
 
@@ -15,9 +19,7 @@ class Devolucao:
     id_reivindicacao: int | None = None
     id_funcionario_responsavel: int | None = None
     descricao: str | None = None
-    data_devolucao: Any = None
-    # Só para exibição: vem do JOIN Funcionario → Usuario.
-    nome_responsavel: str = ""
+    data_devolucao: datetime | None = None
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> "Devolucao":
@@ -28,9 +30,8 @@ class Devolucao:
             id_funcionario_responsavel=row.get("id_funcionario_responsavel"),
             descricao=row.get("descricao") or None,
             data_devolucao=row.get("data_devolucao"),
-            nome_responsavel=row.get("nome") or "",
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Representação plana para tabelas."""
+        """Representação plana para tabelas e formulários."""
         return {coluna: getattr(self, coluna) for coluna in COLUNAS}

@@ -3,7 +3,13 @@
 from dataclasses import dataclass
 from typing import Any
 
-COLUNAS = ("id_funcionario", "id_usuario", "id_posto", "matricula_servidor", "cargo")
+COLUNAS = (
+    "id_funcionario",
+    "id_usuario",
+    "id_posto",
+    "matricula_servidor",
+    "cargo",
+)
 
 
 @dataclass
@@ -13,9 +19,6 @@ class Funcionario:
     id_posto: int | None = None
     matricula_servidor: str = ""
     cargo: str = ""
-    # Só para exibição: vêm do JOIN com Usuario e PostoColeta na consulta.
-    nome_usuario: str = ""
-    nome_posto: str = ""
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> "Funcionario":
@@ -26,10 +29,8 @@ class Funcionario:
             id_posto=row.get("id_posto"),
             matricula_servidor=row.get("matricula_servidor") or "",
             cargo=row.get("cargo") or "",
-            nome_usuario=row.get("nome") or "",
-            nome_posto=row.get("nome_posto") or "",
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Representação plana para tabelas e pré-preenchimento de formulários."""
+        """Representação plana para tabelas e formulários."""
         return {coluna: getattr(self, coluna) for coluna in COLUNAS}

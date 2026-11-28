@@ -24,5 +24,5 @@ class Local:
         )
 
     def to_dict(self) -> dict[str, Any]:
-        """Representação plana para tabelas e pré-preenchimento de formulários."""
+        """Representação plana para tabelas e formulários."""
         return {coluna: getattr(self, coluna) for coluna in COLUNAS}
