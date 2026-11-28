@@ -1,7 +1,6 @@
 """Cadastros auxiliares: categorias, locais e postos de coleta.
 
-Categoria e Local já têm CRUD real (tela → service → repository → MySQL).
-Postos de coleta continuam apenas visuais.
+As três abas têm CRUD real: tela → service → repository → MySQL.
 """
 
 from pathlib import Path
@@ -16,7 +15,7 @@ if str(BASE_DIR) not in sys.path:
 import streamlit as st
 
 import ui
-from services import categoria_service, local_service
+from services import categoria_service, local_service, posto_coleta_service
 from services.comum import mensagem_erro_banco
 
 TITULO = "Cadastros auxiliares"
@@ -31,6 +30,15 @@ CHAVES_EDICAO_CATEGORIA = ("cat_edit_nome", "cat_edit_descricao")
 COLUNAS_LOCAL = ["ID", "Campus", "Bloco ou prédio", "Ponto de referência"]
 CHAVES_CADASTRO_LOCAL = ("local_campus", "local_bloco", "local_referencia")
 CHAVES_EDICAO_LOCAL = ("local_edit_campus", "local_edit_bloco", "local_edit_referencia")
+
+COLUNAS_POSTO = ["ID", "Nome", "Local", "Horário", "Telefone"]
+CHAVES_CADASTRO_POSTO = ("posto_nome", "posto_id_local", "posto_horario", "posto_telefone")
+CHAVES_EDICAO_POSTO = (
+    "posto_edit_nome",
+    "posto_edit_local",
+    "posto_edit_horario",
+    "posto_edit_telefone",
+)
 
 
 def erro_banco(acao: str, erro: Exception) -> None:
@@ -78,6 +86,20 @@ def linhas_local(locais: list[Any]) -> list[dict[str, Any]]:
             "Ponto de referência": local.ponto_referencia or "",
         }
         for local in locais
+    ]
+
+
+def linhas_posto(postos: list[Any]) -> list[dict[str, Any]]:
+    """Formata objetos PostoColeta para a tabela."""
+    return [
+        {
+            "ID": posto.id_posto,
+            "Nome": posto.nome_posto,
+            "Local": posto.local_descricao,
+            "Horário": posto.horario_funcionamento or "",
+            "Telefone": posto.telefone or "",
+        }
+        for posto in postos
     ]
 
 
@@ -359,6 +381,14 @@ with aba_locais:
         mostrar_aviso("edicao_local")
 
 with aba_postos:
+    if st.session_state.pop("posto_limpar_cadastro", False):
+        for chave in CHAVES_CADASTRO_POSTO:
+            st.session_state.pop(chave, None)
+    if st.session_state.pop("posto_limpar_edicao", False):
+        for chave in CHAVES_EDICAO_POSTO + ("posto_id", "conf_posto"):
+            st.session_state.pop(chave, None)
+        st.session_state.pop("posto_em_edicao", None)
+
     with ui.cartao("cadastro_posto"):
         st.subheader("Cadastrar posto de coleta", anchor=False)
         with st.form("form_cadastro_posto"):
@@ -367,34 +397,87 @@ with aba_postos:
             horario = st.text_input("Horário de funcionamento", key="posto_horario")
             telefone = st.text_input("Telefone", key="posto_telefone")
             cadastrar = st.form_submit_button(
-                "Cadastrar", type="primary", width="stretch", key="posto_salvar"
+                "Cadastrar",
+                type="primary",
+                width="stretch",
+                key="posto_salvar",
             )
         if cadastrar:
-            ui.validar_e_informar(
-                "Cadastro de posto de coleta",
-                obrigatorios={"Nome do posto": nome_posto, "ID do local": id_local_posto},
-                numericos={"ID do local": id_local_posto},
-            )
+            sucesso = None
+            try:
+                id_novo = posto_coleta_service.criar(
+                    {
+                        "nome_posto": nome_posto,
+                        "id_local": id_local_posto,
+                        "horario_funcionamento": horario,
+                        "telefone": telefone,
+                    }
+                )
+                sucesso = f"Posto de coleta cadastrado com o ID {id_novo}."
+                st.session_state["posto_limpar_cadastro"] = True
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("cadastrar o posto de coleta", erro)
+            avisar_depois("cadastro_posto", sucesso)
+        mostrar_aviso("cadastro_posto")
 
     with ui.cartao("lista_postos"):
         st.subheader("Postos de coleta cadastrados", anchor=False)
-        campus_filtro = st.text_input("Filtrar por campus", key="posto_filtro_campus")
+        col_campus, col_nome = st.columns(2)
+        with col_campus:
+            campus_filtro = st.text_input("Filtrar por campus", key="posto_filtro_campus")
+        with col_nome:
+            nome_filtro = st.text_input("Filtrar por nome", key="posto_filtro_nome")
         if st.button("Consultar", icon=":material/search:", key="posto_consultar"):
-            ui.aviso_integracao("Consulta de postos de coleta")
-        ui.tabela_vazia(
-            ["ID", "Nome", "Local", "Horário", "Telefone"],
-            "Nenhum posto de coleta carregado.",
-        )
+            st.session_state["posto_listar"] = True
+
+        linhas_pst: list[dict[str, Any]] = []
+        if st.session_state.get("posto_listar"):
+            try:
+                linhas_pst = linhas_posto(
+                    posto_coleta_service.listar(
+                        {"campus": campus_filtro, "nome_posto": nome_filtro}
+                    )
+                )
+            except Exception as erro:
+                erro_banco("consultar os postos de coleta", erro)
+
+        if linhas_pst:
+            st.dataframe(linhas_pst, hide_index=True, width="stretch")
+            st.caption(f"{len(linhas_pst)} posto(s) encontrado(s).")
+        else:
+            ui.tabela_vazia(COLUNAS_POSTO, "Nenhum posto de coleta encontrado.")
 
     with ui.cartao("edicao_posto"):
         st.subheader("Editar ou excluir posto de coleta", anchor=False)
         id_posto = ui.campo_id("ID do posto", "posto_id", True)
         if st.button("Carregar dados", key="posto_carregar"):
-            ui.validar_e_informar(
-                "Carregamento do posto",
-                obrigatorios={"ID do posto": id_posto},
-                numericos={"ID do posto": id_posto},
-            )
+            try:
+                posto = posto_coleta_service.buscar(id_posto)
+                if posto is None:
+                    st.session_state.pop("posto_em_edicao", None)
+                    st.warning("Nenhum posto de coleta encontrado com esse ID.")
+                else:
+                    st.session_state["posto_em_edicao"] = posto.id_posto
+                    st.session_state["posto_edit_nome"] = posto.nome_posto
+                    st.session_state["posto_edit_local"] = str(posto.id_local)
+                    st.session_state["posto_edit_horario"] = (
+                        posto.horario_funcionamento or ""
+                    )
+                    st.session_state["posto_edit_telefone"] = posto.telefone or ""
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("carregar o posto de coleta", erro)
+
+        # Salvar e excluir usam o ID CARREGADO, não o digitado no campo.
+        id_posto_carregado = st.session_state.get("posto_em_edicao")
+        if id_posto_carregado:
+            st.caption(f"Editando o posto de coleta de ID {id_posto_carregado}.")
+        else:
+            st.caption("Informe o ID e clique em Carregar dados para editar ou excluir.")
+
         with st.form("form_edicao_posto"):
             nome_edicao = st.text_input("Nome do posto *", key="posto_edit_nome")
             id_local_edicao = ui.campo_id("ID do local", "posto_edit_local", True)
@@ -403,21 +486,45 @@ with aba_postos:
             )
             telefone_edicao = st.text_input("Telefone", key="posto_edit_telefone")
             salvar = st.form_submit_button(
-                "Salvar alterações", type="primary", width="stretch", key="posto_edit_salvar"
+                "Salvar alterações",
+                type="primary",
+                width="stretch",
+                key="posto_edit_salvar",
+                disabled=not id_posto_carregado,
             )
         if salvar:
-            ui.validar_e_informar(
-                "Edição de posto de coleta",
-                obrigatorios={
-                    "ID do posto": id_posto,
-                    "Nome do posto": nome_edicao,
-                    "ID do local": id_local_edicao,
-                },
-                numericos={"ID do posto": id_posto, "ID do local": id_local_edicao},
-            )
-        if ui.confirmar_exclusao("posto", "Excluir posto"):
-            ui.validar_e_informar(
-                "Exclusão de posto de coleta",
-                obrigatorios={"ID do posto": id_posto},
-                numericos={"ID do posto": id_posto},
-            )
+            sucesso = None
+            try:
+                atualizado = posto_coleta_service.atualizar(
+                    id_posto_carregado,
+                    {
+                        "nome_posto": nome_edicao,
+                        "id_local": id_local_edicao,
+                        "horario_funcionamento": horario_edicao,
+                        "telefone": telefone_edicao,
+                    },
+                )
+                if atualizado:
+                    sucesso = f"Posto de coleta {id_posto_carregado} atualizado."
+                else:
+                    st.warning("Esse posto de coleta não existe mais no banco.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("atualizar o posto de coleta", erro)
+            avisar_depois("edicao_posto", sucesso)
+
+        if id_posto_carregado and ui.confirmar_exclusao("posto", "Excluir posto"):
+            sucesso = None
+            try:
+                if posto_coleta_service.excluir(id_posto_carregado):
+                    sucesso = f"Posto de coleta {id_posto_carregado} excluído."
+                    st.session_state["posto_limpar_edicao"] = True
+                else:
+                    st.warning("Esse posto de coleta não existe mais no banco.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("excluir o posto de coleta", erro)
+            avisar_depois("edicao_posto", sucesso)
+        mostrar_aviso("edicao_posto")
