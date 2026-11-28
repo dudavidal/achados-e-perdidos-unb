@@ -147,15 +147,16 @@ CREATE TABLE IF NOT EXISTS `Anexo` (
  `tipo_arquivo` VARCHAR(50) NOT NULL,
  `arquivo` LONGBLOB NOT NULL,
  -- Permite vincular a Objeto, Devolucao ou ambos; nunca a nenhum.
+ -- MySQL 8 nao permite CHECK em colunas usadas por acoes referenciais de FK.
+ -- Por isso as FKs abaixo nao declaram ON UPDATE/ON DELETE: o padrao
+ -- (NO ACTION/RESTRICT) continua impedindo alterar ou excluir o pai.
  CONSTRAINT `ck_anexo_destino` CHECK (
  `id_objeto` IS NOT NULL OR `id_devolucao` IS NOT NULL
  ),
  CONSTRAINT `fk_anexo_obj` FOREIGN KEY (`id_objeto`) REFERENCES `Objeto`
-(`id_objeto`)
- ON UPDATE CASCADE ON DELETE RESTRICT,
+(`id_objeto`),
  CONSTRAINT `fk_anexo_dev` FOREIGN KEY (`id_devolucao`) REFERENCES `Devolucao`
 (`id_devolucao`)
- ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 CREATE TABLE IF NOT EXISTS `HistoricoStatus` (
  `id_historico` INTEGER AUTO_INCREMENT PRIMARY KEY,

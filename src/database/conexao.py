@@ -7,7 +7,14 @@ quando o banco não estiver configurado.
 
 import os
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, Iterator
+
+from dotenv import load_dotenv
+
+# Carrega as credenciais do .env da raiz do projeto antes de ler DB_*.
+RAIZ_PROJETO = Path(__file__).resolve().parents[2]
+load_dotenv(RAIZ_PROJETO / ".env")
 
 
 @contextmanager

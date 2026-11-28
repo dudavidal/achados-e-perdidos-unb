@@ -23,7 +23,13 @@ Se o ambiente virtual já estiver ativo, pode pular os dois primeiros comandos. 
 
 Crie o banco no MySQL e rode o script `sql/01_schema.sql`. O nome padrão usado pelo app é `achados_e_perdidos`.
 
-Configure a conexão no terminal antes de abrir o Streamlit:
+Configure a conexão copiando `.env.example` para `.env` e preenchendo sua senha. O projeto carrega `.env` automaticamente (`python-dotenv`); depois disso, você pode abrir o Streamlit normalmente:
+
+```bash
+streamlit run src/main.py
+```
+
+Também é possível definir as variáveis no terminal, que têm prioridade sobre o `.env`:
 
 ```powershell
 $env:DB_HOST="localhost"
@@ -33,7 +39,7 @@ $env:DB_PASSWORD="sua_senha"
 $env:DB_NAME="achados_e_perdidos"
 ```
 
-Os mesmos nomes estão em `.env.example`. Sem isso, o app abre normalmente, mas os botões de usuário avisam que não foi possível conectar.
+Os mesmos nomes estão em `.env.example`. O arquivo `.env` real é ignorado pelo Git, então a senha não vai para o repositório. Sem credenciais válidas, o app abre normalmente, mas os botões que usam o banco avisam que não foi possível conectar.
 
 ## Onde está cada coisa
 
