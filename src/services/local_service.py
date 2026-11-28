@@ -2,39 +2,30 @@
 
 from models.local import Local
 from repositories import local_repository as repositorio
-from services.comum import obrigatorio, opcional, texto, validar_id
+from services.comum import exigir, obrigatorio, opcional, salvar_alteracao, texto, validar_id
 
-# Tamanhos iguais aos do 01_schema.sql.
-TAMANHO_CAMPUS = 50
-TAMANHO_BLOCO = 100
-TAMANHO_REFERENCIA = 150
+NAO_ENCONTRADO = "Nenhum local encontrado com esse ID."
 
 
 def montar_local(dados, id_local=None):
-    """Valida o formulário e monta o objeto Local."""
-    campus = obrigatorio(texto(dados, "campus"), "Campus", TAMANHO_CAMPUS)
-    bloco = obrigatorio(texto(dados, "bloco_predio"), "Bloco ou prédio", TAMANHO_BLOCO)
-    referencia = opcional(
-        texto(dados, "ponto_referencia"), "Ponto de referência", TAMANHO_REFERENCIA
-    )
+    """Valida o formulário e monta o objeto. Tamanhos iguais aos do 01_schema.sql."""
     return Local(
         id_local=id_local,
-        campus=campus,
-        bloco_predio=bloco,
-        ponto_referencia=referencia,
+        campus=obrigatorio(texto(dados, "campus"), "Campus", 50),
+        bloco_predio=obrigatorio(texto(dados, "bloco_predio"), "Bloco ou prédio", 100),
+        ponto_referencia=opcional(
+            texto(dados, "ponto_referencia"), "Ponto de referência", 150
+        ),
     )
 
 
-def listar(filtros=None):
-    filtros = filtros or {}
-    return repositorio.listar(
-        campus=texto(filtros, "campus"),
-        bloco_predio=texto(filtros, "bloco_predio"),
-    )
+def listar():
+    return repositorio.listar()
 
 
 def buscar(id_local):
-    return repositorio.buscar_por_id(validar_id(id_local, "ID do local"))
+    id_validado = validar_id(id_local, "ID do local")
+    return exigir(repositorio.buscar_por_id(id_validado), NAO_ENCONTRADO)
 
 
 def criar(dados):
@@ -43,8 +34,10 @@ def criar(dados):
 
 def atualizar(id_local, dados):
     id_validado = validar_id(id_local, "ID do local")
-    return repositorio.atualizar(montar_local(dados, id_validado))
+    local = montar_local(dados, id_validado)
+    return salvar_alteracao(repositorio, local, id_validado, NAO_ENCONTRADO)
 
 
 def excluir(id_local):
-    return repositorio.excluir(validar_id(id_local, "ID do local"))
+    id_validado = validar_id(id_local, "ID do local")
+    return exigir(repositorio.excluir(id_validado), NAO_ENCONTRADO)

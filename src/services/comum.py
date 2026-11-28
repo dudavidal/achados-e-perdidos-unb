@@ -34,6 +34,35 @@ def opcional(valor, rotulo, tamanho_maximo):
     return valor or None
 
 
+def exigir(resultado, mensagem):
+    """Transforma "não encontrado" (None/False do repositório) em aviso para a tela."""
+    if not resultado:
+        raise ValueError(mensagem)
+    return resultado
+
+
+def salvar_alteracao(repositorio, registro, id_registro, mensagem):
+    """Chama repositorio.atualizar() e confere se o registro existe.
+
+    O MySQL só conta as linhas que MUDARAM: salvar sem alterar nada faz o
+    atualizar() devolver False mesmo com o ID existindo. Por isso, quando vem
+    False, confere com buscar_por_id() antes de dizer que não encontrou.
+    """
+    atualizado = repositorio.atualizar(registro) or repositorio.buscar_por_id(id_registro)
+    return exigir(atualizado, mensagem)
+
+
+def a_partir_de(valor, data_inicial):
+    """True se a data/hora `valor` for do dia `data_inicial` em diante.
+
+    Compara pelo texto "AAAA-MM-DD", que funciona tanto com datetime quanto
+    com date. Sem data_inicial, aceita tudo.
+    """
+    if not data_inicial:
+        return True
+    return str(valor)[:10] >= data_inicial.isoformat()
+
+
 def mensagem_erro_banco(erro):
     """Traduz os erros de integridade mais comuns do MySQL.
 
