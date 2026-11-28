@@ -1,7 +1,7 @@
 """Cadastros auxiliares: categorias, locais e postos de coleta.
 
-Categoria já tem CRUD real (tela → categoria_service → categoria_repository → MySQL).
-Locais e postos de coleta continuam apenas visuais.
+Categoria e Local já têm CRUD real (tela → service → repository → MySQL).
+Postos de coleta continuam apenas visuais.
 """
 
 from pathlib import Path
@@ -16,7 +16,7 @@ if str(BASE_DIR) not in sys.path:
 import streamlit as st
 
 import ui
-from services import categoria_service
+from services import categoria_service, local_service
 from services.comum import mensagem_erro_banco
 
 TITULO = "Cadastros auxiliares"
@@ -27,6 +27,10 @@ DESCRICAO = (
 
 COLUNAS_CATEGORIA = ["ID", "Nome", "Descrição"]
 CHAVES_EDICAO_CATEGORIA = ("cat_edit_nome", "cat_edit_descricao")
+
+COLUNAS_LOCAL = ["ID", "Campus", "Bloco ou prédio", "Ponto de referência"]
+CHAVES_CADASTRO_LOCAL = ("local_campus", "local_bloco", "local_referencia")
+CHAVES_EDICAO_LOCAL = ("local_edit_campus", "local_edit_bloco", "local_edit_referencia")
 
 
 def erro_banco(acao: str, erro: Exception) -> None:
@@ -61,6 +65,19 @@ def linhas_categoria(categorias: list[Any]) -> list[dict[str, Any]]:
             "Descrição": categoria.descricao or "",
         }
         for categoria in categorias
+    ]
+
+
+def linhas_local(locais: list[Any]) -> list[dict[str, Any]]:
+    """Formata objetos Local para a tabela."""
+    return [
+        {
+            "ID": local.id_local,
+            "Campus": local.campus,
+            "Bloco ou prédio": local.bloco_predio,
+            "Ponto de referência": local.ponto_referencia or "",
+        }
+        for local in locais
     ]
 
 
@@ -200,6 +217,15 @@ with aba_categorias:
         mostrar_aviso("edicao_categoria")
 
 with aba_locais:
+    # Mesmo esquema da aba Categorias: limpa os campos antes de desenhá-los.
+    if st.session_state.pop("local_limpar_cadastro", False):
+        for chave in CHAVES_CADASTRO_LOCAL:
+            st.session_state.pop(chave, None)
+    if st.session_state.pop("local_limpar_edicao", False):
+        for chave in CHAVES_EDICAO_LOCAL + ("local_id", "conf_local"):
+            st.session_state.pop(chave, None)
+        st.session_state.pop("local_em_edicao", None)
+
     with ui.cartao("cadastro_local"):
         st.subheader("Cadastrar local", anchor=False)
         with st.form("form_cadastro_local"):
@@ -210,29 +236,79 @@ with aba_locais:
                 "Cadastrar", type="primary", width="stretch", key="local_salvar"
             )
         if cadastrar:
-            ui.validar_e_informar(
-                "Cadastro de local",
-                obrigatorios={"Campus": campus, "Bloco ou prédio": bloco_predio},
-            )
+            sucesso = None
+            try:
+                id_novo = local_service.criar(
+                    {
+                        "campus": campus,
+                        "bloco_predio": bloco_predio,
+                        "ponto_referencia": ponto_referencia,
+                    }
+                )
+                sucesso = f"Local cadastrado com o ID {id_novo}."
+                st.session_state["local_limpar_cadastro"] = True
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("cadastrar o local", erro)
+            avisar_depois("cadastro_local", sucesso)
+        mostrar_aviso("cadastro_local")
 
     with ui.cartao("lista_locais"):
         st.subheader("Locais cadastrados", anchor=False)
+        col_campus, col_bloco = st.columns(2)
+        with col_campus:
+            filtro_campus = st.text_input("Filtrar por campus", key="local_filtro_campus")
+        with col_bloco:
+            filtro_bloco = st.text_input(
+                "Filtrar por bloco ou prédio", key="local_filtro_bloco"
+            )
         if st.button("Consultar", icon=":material/search:", key="local_consultar"):
-            ui.aviso_integracao("Consulta de locais")
-        ui.tabela_vazia(
-            ["ID", "Campus", "Bloco ou prédio", "Ponto de referência"],
-            "Nenhum local carregado.",
-        )
+            st.session_state["local_listar"] = True
+
+        linhas_loc: list[dict[str, Any]] = []
+        if st.session_state.get("local_listar"):
+            try:
+                linhas_loc = linhas_local(
+                    local_service.listar(
+                        {"campus": filtro_campus, "bloco_predio": filtro_bloco}
+                    )
+                )
+            except Exception as erro:
+                erro_banco("consultar os locais", erro)
+
+        if linhas_loc:
+            st.dataframe(linhas_loc, hide_index=True, width="stretch")
+            st.caption(f"{len(linhas_loc)} local(is) encontrado(s).")
+        else:
+            ui.tabela_vazia(COLUNAS_LOCAL, "Nenhum local encontrado.")
 
     with ui.cartao("edicao_local"):
         st.subheader("Editar ou excluir local", anchor=False)
         id_local = ui.campo_id("ID do local", "local_id", True)
         if st.button("Carregar dados", key="local_carregar"):
-            ui.validar_e_informar(
-                "Carregamento do local",
-                obrigatorios={"ID do local": id_local},
-                numericos={"ID do local": id_local},
-            )
+            try:
+                local = local_service.buscar(id_local)
+                if local is None:
+                    st.session_state.pop("local_em_edicao", None)
+                    st.warning("Nenhum local encontrado com esse ID.")
+                else:
+                    st.session_state["local_em_edicao"] = local.id_local
+                    st.session_state["local_edit_campus"] = local.campus
+                    st.session_state["local_edit_bloco"] = local.bloco_predio
+                    st.session_state["local_edit_referencia"] = local.ponto_referencia or ""
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("carregar o local", erro)
+
+        # Salvar e excluir usam o ID CARREGADO, não o digitado no campo.
+        id_local_carregado = st.session_state.get("local_em_edicao")
+        if id_local_carregado:
+            st.caption(f"Editando o local de ID {id_local_carregado}.")
+        else:
+            st.caption("Informe o ID e clique em Carregar dados para editar ou excluir.")
+
         with st.form("form_edicao_local"):
             campus_edicao = st.text_input("Campus *", key="local_edit_campus")
             bloco_edicao = st.text_input("Bloco ou prédio *", key="local_edit_bloco")
@@ -240,24 +316,47 @@ with aba_locais:
                 "Ponto de referência", key="local_edit_referencia"
             )
             salvar = st.form_submit_button(
-                "Salvar alterações", type="primary", width="stretch", key="local_edit_salvar"
+                "Salvar alterações",
+                type="primary",
+                width="stretch",
+                key="local_edit_salvar",
+                disabled=not id_local_carregado,
             )
         if salvar:
-            ui.validar_e_informar(
-                "Edição de local",
-                obrigatorios={
-                    "ID do local": id_local,
-                    "Campus": campus_edicao,
-                    "Bloco ou prédio": bloco_edicao,
-                },
-                numericos={"ID do local": id_local},
-            )
-        if ui.confirmar_exclusao("local", "Excluir local"):
-            ui.validar_e_informar(
-                "Exclusão de local",
-                obrigatorios={"ID do local": id_local},
-                numericos={"ID do local": id_local},
-            )
+            sucesso = None
+            try:
+                atualizado = local_service.atualizar(
+                    id_local_carregado,
+                    {
+                        "campus": campus_edicao,
+                        "bloco_predio": bloco_edicao,
+                        "ponto_referencia": referencia_edicao,
+                    },
+                )
+                if atualizado:
+                    sucesso = f"Local {id_local_carregado} atualizado."
+                else:
+                    st.warning("Esse local não existe mais no banco.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("atualizar o local", erro)
+            avisar_depois("edicao_local", sucesso)
+
+        if id_local_carregado and ui.confirmar_exclusao("local", "Excluir local"):
+            sucesso = None
+            try:
+                if local_service.excluir(id_local_carregado):
+                    sucesso = f"Local {id_local_carregado} excluído."
+                    st.session_state["local_limpar_edicao"] = True
+                else:
+                    st.warning("Esse local não existe mais no banco.")
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                erro_banco("excluir o local", erro)
+            avisar_depois("edicao_local", sucesso)
+        mostrar_aviso("edicao_local")
 
 with aba_postos:
     with ui.cartao("cadastro_posto"):
