@@ -1,0 +1,53 @@
+"""Funções de validação e de erro usadas por todos os services.
+
+Segue o mesmo jeito do usuario_service: erros de preenchimento viram ValueError
+(a tela mostra como st.warning) e erros do banco viram uma mensagem legível.
+"""
+
+
+def texto(dados, campo):
+    """Pega um campo do dicionário como texto, sem espaços nas pontas."""
+    return str(dados.get(campo) or "").strip()
+
+
+def validar_id(valor, rotulo="ID"):
+    """Converte o ID digitado em inteiro positivo ou levanta ValueError."""
+    valor = str(valor or "").strip()
+    if not valor.isdigit() or int(valor) <= 0:
+        raise ValueError(f"Informe um {rotulo} numérico válido.")
+    return int(valor)
+
+
+def obrigatorio(valor, rotulo, tamanho_maximo):
+    """Exige o campo preenchido e dentro do tamanho da coluna no schema."""
+    if not valor:
+        raise ValueError(f"Preencha o campo {rotulo}.")
+    if len(valor) > tamanho_maximo:
+        raise ValueError(f"{rotulo} deve ter no máximo {tamanho_maximo} caracteres.")
+    return valor
+
+
+def opcional(valor, rotulo, tamanho_maximo):
+    """Campo que pode ficar vazio. Vazio vira None (NULL no banco)."""
+    if valor and len(valor) > tamanho_maximo:
+        raise ValueError(f"{rotulo} deve ter no máximo {tamanho_maximo} caracteres.")
+    return valor or None
+
+
+def mensagem_erro_banco(erro):
+    """Traduz os erros de integridade mais comuns do MySQL.
+
+    Os códigos (errno) são do próprio MySQL:
+    - 1062: valor repetido numa coluna UNIQUE;
+    - 1451: tentativa de excluir/alterar um registro usado por outra tabela (FK RESTRICT);
+    - 1452: FK apontando para um ID que não existe.
+    Qualquer outro erro é mostrado como veio do banco.
+    """
+    codigo = getattr(erro, "errno", None)
+    if codigo == 1062:
+        return "Já existe um registro com esse valor (campo único)."
+    if codigo == 1451:
+        return "Este registro está sendo usado em outra tabela e não pode ser excluído."
+    if codigo == 1452:
+        return "Um dos IDs informados não existe no banco."
+    return str(erro)
