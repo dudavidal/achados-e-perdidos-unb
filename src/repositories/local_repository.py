@@ -1,4 +1,4 @@
-"""Persistência de Local: único lugar desta entidade que escreve SQL."""
+"""Persistência de Local: SQL parametrizado, sem regras de tela."""
 
 from database import conexao
 from models.local import Local
@@ -6,19 +6,16 @@ from models.local import Local
 COLUNAS = "id_local, campus, bloco_predio, ponto_referencia"
 
 
-def listar(campus: str = "", bloco_predio: str = "") -> list[Local]:
-    """Lista locais, com filtros opcionais por parte do campus e do bloco/prédio."""
+def listar(campus: str = "") -> list[Local]:
+    """Lista locais com filtro opcional por campus."""
     sql = f"SELECT {COLUNAS} FROM Local WHERE 1 = 1"
     parametros: list[object] = []
 
     if campus:
         sql += " AND campus LIKE %s"
         parametros.append(f"%{campus}%")
-    if bloco_predio:
-        sql += " AND bloco_predio LIKE %s"
-        parametros.append(f"%{bloco_predio}%")
 
-    sql += " ORDER BY campus, bloco_predio"
+    sql += " ORDER BY id_local"
 
     with conexao.conectar() as conn:
         cursor = conn.cursor(dictionary=True)
@@ -44,7 +41,7 @@ def buscar_por_id(id_local: int) -> Local | None:
 
 
 def inserir(local: Local) -> int:
-    """Insere um local e devolve o id gerado pelo AUTO_INCREMENT."""
+    """Insere um local e devolve o id gerado pelo banco."""
     sql = (
         "INSERT INTO Local (campus, bloco_predio, ponto_referencia) "
         "VALUES (%s, %s, %s)"
@@ -63,31 +60,27 @@ def inserir(local: Local) -> int:
 def atualizar(local: Local) -> bool:
     """Atualiza um local. Retorna False se o ID não existir."""
     sql = (
-        "UPDATE Local SET campus = %s, bloco_predio = %s, ponto_referencia = %s "
-        "WHERE id_local = %s"
+        "UPDATE Local SET campus = %s, bloco_predio = %s, "
+        "ponto_referencia = %s WHERE id_local = %s"
     )
-    valores = (local.campus, local.bloco_predio, local.ponto_referencia, local.id_local)
+    valores = (
+        local.campus,
+        local.bloco_predio,
+        local.ponto_referencia,
+        local.id_local,
+    )
 
     with conexao.conectar() as conn:
         cursor = conn.cursor()
         try:
             cursor.execute(sql, valores)
-            # rowcount do MySQL conta só linhas que MUDARAM. Se o usuário salvar
-            # sem alterar nada, vem 0 mesmo o ID existindo; por isso confere de novo.
-            if cursor.rowcount > 0:
-                return True
-            cursor.execute("SELECT 1 FROM Local WHERE id_local = %s", (local.id_local,))
-            return cursor.fetchone() is not None
+            return cursor.rowcount > 0
         finally:
             cursor.close()
 
 
 def excluir(id_local: int) -> bool:
-    """Exclui um local. Retorna False se o ID não existir.
-
-    Se algum PostoColeta ou RegistroPerda usar o local, o MySQL bloqueia
-    (FK com ON DELETE RESTRICT) e levanta o erro 1451, traduzido pelo service.
-    """
+    """Exclui um local. FKs com RESTRICT podem impedir a exclusão."""
     sql = "DELETE FROM Local WHERE id_local = %s"
 
     with conexao.conectar() as conn:
