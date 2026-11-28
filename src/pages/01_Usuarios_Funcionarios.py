@@ -1,4 +1,4 @@
-"""CRUD de Usuário (exemplo) e vínculo de funcionários (ainda visual)."""
+"""CRUD de Usuário (exemplo) e CRUD do vínculo de funcionários."""
 
 from pathlib import Path
 import sys
@@ -12,7 +12,8 @@ if str(BASE_DIR) not in sys.path:
 import streamlit as st
 
 import ui
-from services import usuario_service
+from services import funcionario_service, usuario_service
+from services.comum import mensagem_erro_banco
 
 TITULO = "Usuários e funcionários"
 DESCRICAO = (
@@ -55,6 +56,20 @@ def mostrar_usuarios(linhas: list[dict[str, Any]]) -> None:
 
 def erro_banco(acao: str, erro: Exception) -> None:
     st.error(f"Não foi possível {acao} no banco: {erro}")
+
+
+def executar(acao, funcao, *args):
+    """Usado na aba Funcionários: chama o service e mostra o erro na tela.
+
+    Devolve None se der erro. Mesmo padrão de pages/05_Cadastros_Auxiliares.py.
+    """
+    try:
+        return funcao(*args)
+    except ValueError as erro:
+        st.warning(str(erro))
+    except Exception as erro:
+        st.error(f"Não foi possível {acao}: {mensagem_erro_banco(erro)}")
+    return None
 
 
 ui.cabecalho(TITULO, DESCRICAO)
@@ -272,38 +287,62 @@ with aba_funcionarios:
             )
 
         if vincular:
-            ui.validar_e_informar(
-                "Vínculo de funcionário",
-                obrigatorios={
-                    "ID do usuário": id_usuario_func,
-                    "ID do posto de coleta": id_posto_func,
-                    "Matrícula do servidor": matricula,
-                    "Cargo": cargo,
-                },
-                numericos={
-                    "ID do usuário": id_usuario_func,
-                    "ID do posto de coleta": id_posto_func,
+            id_novo = executar(
+                "vincular o funcionário",
+                funcionario_service.criar,
+                {
+                    "id_usuario": id_usuario_func,
+                    "id_posto": id_posto_func,
+                    "matricula_servidor": matricula,
+                    "cargo": cargo,
                 },
             )
+            if id_novo:
+                st.success(f"Funcionário vinculado com o ID {id_novo}.")
 
     with ui.cartao("lista_funcionarios"):
         st.subheader("Funcionários vinculados", anchor=False)
+        linhas_func = []
         if st.button("Consultar funcionários", key="func_consultar"):
-            ui.aviso_integracao("Consulta de funcionários")
-        ui.tabela_vazia(
-            ["ID", "Usuário", "Posto", "Matrícula", "Cargo"],
-            "Nenhum funcionário carregado.",
-        )
+            funcionarios = executar(
+                "consultar os funcionários", funcionario_service.listar
+            ) or []
+            linhas_func = [
+                {
+                    "ID": f.id_funcionario,
+                    "Usuário": f.id_usuario,
+                    "Posto": f.id_posto,
+                    "Matrícula": f.matricula_servidor,
+                    "Cargo": f.cargo,
+                }
+                for f in funcionarios
+            ]
+        if linhas_func:
+            st.dataframe(linhas_func, hide_index=True, width="stretch")
+        else:
+            ui.tabela_vazia(
+                ["ID", "Usuário", "Posto", "Matrícula", "Cargo"],
+                "Nenhum funcionário carregado.",
+            )
 
     with ui.cartao("edicao_funcionario"):
         st.subheader("Editar ou excluir vínculo", anchor=False)
         id_funcionario = ui.campo_id("ID do funcionário", "func_id", True)
         if st.button("Carregar dados", key="func_carregar"):
-            ui.validar_e_informar(
-                "Carregamento do vínculo",
-                obrigatorios={"ID do funcionário": id_funcionario},
-                numericos={"ID do funcionário": id_funcionario},
+            funcionario = executar(
+                "carregar o funcionário", funcionario_service.buscar, id_funcionario
             )
+            if funcionario:
+                st.session_state["func_edit_usuario"] = str(funcionario.id_usuario)
+                st.session_state["func_edit_posto"] = str(funcionario.id_posto)
+                st.session_state["func_edit_matricula"] = funcionario.matricula_servidor
+                st.session_state["func_edit_cargo"] = funcionario.cargo
+                st.session_state["func_carregado"] = funcionario.id_funcionario
+
+        # Salvar e excluir usam o ID CARREGADO, não o digitado no campo.
+        id_func_carregado = st.session_state.get("func_carregado")
+        if id_func_carregado:
+            st.caption(f"Editando o funcionário de ID {id_func_carregado}.")
         with st.form("form_edicao_funcionario"):
             id_usuario_edicao = ui.campo_id("ID do usuário", "func_edit_usuario", True)
             id_posto_edicao = ui.campo_id("ID do posto", "func_edit_posto", True)
@@ -312,31 +351,24 @@ with aba_funcionarios:
             )
             cargo_edicao = st.text_input("Cargo *", key="func_edit_cargo")
             salvar_edicao = st.form_submit_button(
-                "Salvar alterações",
-                type="primary",
-                width="stretch",
-                key="func_edit_salvar",
+                "Salvar alterações", type="primary", width="stretch",
+                key="func_edit_salvar", disabled=not id_func_carregado,
             )
 
         if salvar_edicao:
-            ui.validar_e_informar(
-                "Edição do vínculo",
-                obrigatorios={
-                    "ID do funcionário": id_funcionario,
-                    "ID do usuário": id_usuario_edicao,
-                    "ID do posto": id_posto_edicao,
-                    "Matrícula do servidor": matricula_edicao,
-                    "Cargo": cargo_edicao,
+            if executar(
+                "atualizar o funcionário",
+                funcionario_service.atualizar,
+                id_func_carregado,
+                {
+                    "id_usuario": id_usuario_edicao,
+                    "id_posto": id_posto_edicao,
+                    "matricula_servidor": matricula_edicao,
+                    "cargo": cargo_edicao,
                 },
-                numericos={
-                    "ID do funcionário": id_funcionario,
-                    "ID do usuário": id_usuario_edicao,
-                    "ID do posto": id_posto_edicao,
-                },
-            )
-        if ui.confirmar_exclusao("funcionario", "Excluir vínculo"):
-            ui.validar_e_informar(
-                "Exclusão do vínculo",
-                obrigatorios={"ID do funcionário": id_funcionario},
-                numericos={"ID do funcionário": id_funcionario},
-            )
+            ):
+                st.success("Funcionário atualizado.")
+        if id_func_carregado and ui.confirmar_exclusao("funcionario", "Excluir vínculo"):
+            if executar("excluir o funcionário", funcionario_service.excluir, id_func_carregado):
+                st.session_state.pop("func_carregado", None)
+                st.success(f"Funcionário {id_func_carregado} excluído.")

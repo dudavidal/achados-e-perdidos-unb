@@ -1,4 +1,8 @@
-"""Formulários de registro de objetos encontrados e perdidos."""
+"""Formulários de registro de objetos encontrados e perdidos.
+
+Cada registro cria o Objeto e o registro que aponta para ele
+(ver encontro_service.registrar e perda_service.registrar).
+"""
 
 from datetime import date
 from pathlib import Path
@@ -11,12 +15,29 @@ if str(BASE_DIR) not in sys.path:
 import streamlit as st
 
 import ui
+from services import encontro_service, perda_service
+from services.comum import mensagem_erro_banco
 
 TITULO = "Registros"
 DESCRICAO = (
     "Registre objetos encontrados em um posto de coleta e objetos perdidos, "
     "informando os dados de cada situação."
 )
+
+
+def executar(acao, funcao, *args):
+    """Chama o service e mostra o erro na tela. Devolve None se der erro.
+
+    Erro de preenchimento (ValueError) vira aviso amarelo; erro do banco, vermelho.
+    """
+    try:
+        return funcao(*args)
+    except ValueError as erro:
+        st.warning(str(erro))
+    except Exception as erro:
+        st.error(f"Não foi possível {acao}: {mensagem_erro_banco(erro)}")
+    return None
+
 
 ui.cabecalho(TITULO, DESCRICAO)
 
@@ -64,23 +85,24 @@ with aba_encontro:
             )
 
         if registrar:
-            obrigatorios = {
-                "Título": titulo,
-                "ID da categoria": id_categoria,
-                "ID do posto de coleta": id_posto,
-                "ID do funcionário que recebeu": id_funcionario,
-            }
-            numericos = {
-                "ID da categoria": id_categoria,
-                "ID do posto de coleta": id_posto,
-                "ID do funcionário que recebeu": id_funcionario,
-            }
-            if not anonimo:
-                obrigatorios["ID de quem encontrou"] = id_encontrou
-                numericos["ID de quem encontrou"] = id_encontrou
-            ui.validar_e_informar(
-                "Registro de encontro", obrigatorios=obrigatorios, numericos=numericos
+            ids = executar(
+                "registrar o encontro",
+                encontro_service.registrar,
+                {
+                    "titulo": titulo,
+                    "id_categoria": id_categoria,
+                    "descricao": descricao,
+                    "marca": marca,
+                    "cor": cor,
+                    "id_posto": id_posto,
+                    "id_funcionario_recebeu": id_funcionario,
+                    "local_exato_encontrado": local_exato,
+                    "anonimo": anonimo,
+                    "id_usuario_encontrou": id_encontrou,
+                },
             )
+            if ids:
+                st.success(f"Objeto {ids[0]} e registro de encontro {ids[1]} criados.")
 
 with aba_perda:
     with ui.cartao("registro_perda"):
@@ -108,21 +130,23 @@ with aba_perda:
             )
 
         if registrar_perda:
-            ui.validar_e_informar(
-                "Registro de perda",
-                obrigatorios={
-                    "Título do objeto": titulo_perda,
-                    "ID da categoria": id_categoria_perda,
-                    "ID do usuário que perdeu": id_usuario,
-                    "ID do local": id_local,
-                    "Data da perda": data_perda,
-                },
-                numericos={
-                    "ID da categoria": id_categoria_perda,
-                    "ID do usuário que perdeu": id_usuario,
-                    "ID do local": id_local,
+            ids = executar(
+                "registrar a perda",
+                perda_service.registrar,
+                {
+                    "titulo": titulo_perda,
+                    "id_categoria": id_categoria_perda,
+                    "descricao": descricao_perda,
+                    "marca": marca_perda,
+                    "cor": cor_perda,
+                    "id_usuario": id_usuario,
+                    "id_local": id_local,
+                    "data_perda": data_perda,
+                    "observacao": observacao,
                 },
             )
+            if ids:
+                st.success(f"Objeto {ids[0]} e registro de perda {ids[1]} criados.")
 
 with aba_consulta:
     with ui.cartao("filtro_registros"):
@@ -136,19 +160,59 @@ with aba_consulta:
             )
         with col_periodo:
             data_inicial = st.date_input("De", value=None, key="reg_data_inicial")
-        if st.button("Consultar", icon=":material/search:", key="reg_consultar"):
-            ui.aviso_integracao("Consulta de registros")
+        consultar = st.button("Consultar", icon=":material/search:", key="reg_consultar")
+
+    filtros = {
+        "titulo": termo,
+        "status": "" if status == "Todos" else status,
+        "data_inicial": data_inicial,
+    }
 
     with ui.cartao("lista_encontros"):
         st.subheader("Encontros", anchor=False)
-        ui.tabela_vazia(
-            ["ID", "Objeto", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
-            "Nenhum encontro carregado.",
-        )
+        linhas_enc = []
+        if consultar:
+            encontros = executar("consultar os encontros", encontro_service.listar, filtros) or []
+            linhas_enc = [
+                {
+                    "ID": r.id_registro,
+                    "Objeto": f"{o.id_objeto} · {o.titulo}",
+                    "Posto": r.id_posto,
+                    "Quem encontrou": str(r.id_usuario_encontrou or "Anônimo"),
+                    "Recebeu": r.id_funcionario_recebeu,
+                    "Entrega": r.data_hora_entrega,
+                    "Status": r.status,
+                }
+                for r, o in encontros
+            ]
+        if linhas_enc:
+            st.dataframe(linhas_enc, hide_index=True, width="stretch")
+        else:
+            ui.tabela_vazia(
+                ["ID", "Objeto", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
+                "Nenhum encontro carregado.",
+            )
 
     with ui.cartao("lista_perdas"):
         st.subheader("Perdas", anchor=False)
-        ui.tabela_vazia(
-            ["ID", "Objeto", "Local", "Usuário", "Data da perda", "Status"],
-            "Nenhuma perda carregada.",
-        )
+        linhas_perda = []
+        if consultar:
+            perdas = executar("consultar as perdas", perda_service.listar, filtros) or []
+            linhas_perda = [
+                {
+                    "ID": p.id_perda,
+                    "Objeto": f"{o.id_objeto} · {o.titulo}",
+                    "Local": p.id_local,
+                    "Usuário": p.id_usuario,
+                    "Data da perda": p.data_perda,
+                    "Status": p.status,
+                }
+                for p, o in perdas
+            ]
+        if linhas_perda:
+            st.dataframe(linhas_perda, hide_index=True, width="stretch")
+        else:
+            ui.tabela_vazia(
+                ["ID", "Objeto", "Local", "Usuário", "Data da perda", "Status"],
+                "Nenhuma perda carregada.",
+            )

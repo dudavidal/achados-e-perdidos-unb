@@ -1,4 +1,7 @@
-"""Telas de objetos: consulta, cadastro, edição, exclusão e fotos."""
+"""Telas de objetos: consulta, cadastro, edição, exclusão e fotos.
+
+Fluxo igual ao de Usuário: tela → objeto_service → repositórios → MySQL.
+"""
 
 from pathlib import Path
 import sys
@@ -10,12 +13,26 @@ if str(BASE_DIR) not in sys.path:
 import streamlit as st
 
 import ui
+from services import objeto_service
+from services.comum import mensagem_erro_banco
 
 TITULO = "Objetos"
-DESCRICAO = (
-    "Consulte, cadastre, edite e exclua objetos e envie fotos. Os dados serão "
-    "carregados pela camada de persistência quando integrada."
-)
+DESCRICAO = "Consulte, cadastre, edite e exclua objetos e envie fotos."
+
+
+def executar(acao, funcao, *args):
+    """Chama o service e mostra o erro na tela. Devolve None se der erro.
+
+    Erro de preenchimento (ValueError) vira aviso amarelo; erro do banco, vermelho.
+    """
+    try:
+        return funcao(*args)
+    except ValueError as erro:
+        st.warning(str(erro))
+    except Exception as erro:
+        st.error(f"Não foi possível {acao}: {mensagem_erro_banco(erro)}")
+    return None
+
 
 ui.cabecalho(TITULO, DESCRICAO)
 
@@ -33,15 +50,40 @@ with aba_consultar:
             id_categoria = ui.campo_id("ID da categoria", "obj_filtro_categoria")
         with col_status:
             status = st.selectbox("Status", ["Todos"] + ui.STATUS_OBJETO, key="obj_filtro_status")
-        if st.button("Consultar", icon=":material/search:", key="obj_consultar"):
-            ui.aviso_integracao("Consulta de objetos")
+        consultar = st.button("Consultar", icon=":material/search:", key="obj_consultar")
 
     with ui.cartao("lista_objetos"):
         st.subheader("Resultados", anchor=False)
-        ui.tabela_vazia(
-            ["ID", "Título", "Categoria", "Marca", "Cor", "Status", "Cadastro", "Fotos"],
-            "Nenhum objeto carregado.",
-        )
+        linhas = []
+        if consultar:
+            objetos = executar(
+                "consultar os objetos",
+                objeto_service.listar,
+                {
+                    "titulo": termo,
+                    "id_categoria": id_categoria,
+                    "status": "" if status == "Todos" else status,
+                },
+            ) or []
+            linhas = [
+                {
+                    "ID": o.id_objeto,
+                    "Título": o.titulo,
+                    "Categoria": o.id_categoria,
+                    "Marca": o.marca or "",
+                    "Cor": o.cor or "",
+                    "Status": o.status,
+                    "Cadastro": o.data_cadastro,
+                }
+                for o in objetos
+            ]
+        if linhas:
+            st.dataframe(linhas, hide_index=True, width="stretch")
+        else:
+            ui.tabela_vazia(
+                ["ID", "Título", "Categoria", "Marca", "Cor", "Status", "Cadastro"],
+                "Nenhum objeto carregado.",
+            )
 
 with aba_cadastrar:
     with ui.cartao("cadastro_objeto"):
@@ -64,22 +106,41 @@ with aba_cadastrar:
             )
 
         if cadastrar:
-            ui.validar_e_informar(
-                "Cadastro de objeto",
-                obrigatorios={"Título": titulo, "ID da categoria": id_categoria_novo, "Status": status_novo},
-                numericos={"ID da categoria": id_categoria_novo},
+            id_novo = executar(
+                "cadastrar o objeto",
+                objeto_service.criar,
+                {
+                    "titulo": titulo,
+                    "id_categoria": id_categoria_novo,
+                    "descricao": descricao,
+                    "marca": marca,
+                    "cor": cor,
+                    "status": status_novo,
+                },
             )
+            if id_novo:
+                st.success(f"Objeto cadastrado com o ID {id_novo}.")
 
 with aba_editar:
     with ui.cartao("edicao_objeto"):
         st.subheader("Editar ou excluir objeto", anchor=False)
         id_objeto = ui.campo_id("ID do objeto", "obj_id", True)
         if st.button("Carregar dados", key="obj_carregar"):
-            ui.validar_e_informar(
-                "Carregamento do objeto",
-                obrigatorios={"ID do objeto": id_objeto},
-                numericos={"ID do objeto": id_objeto},
-            )
+            objeto = executar("carregar o objeto", objeto_service.buscar, id_objeto)
+            if objeto:
+                st.session_state["obj_edit_titulo"] = objeto.titulo
+                st.session_state["obj_edit_categoria"] = str(objeto.id_categoria)
+                st.session_state["obj_edit_descricao"] = objeto.descricao or ""
+                st.session_state["obj_edit_marca"] = objeto.marca or ""
+                st.session_state["obj_edit_cor"] = objeto.cor or ""
+                if objeto.status in ui.STATUS_OBJETO:
+                    st.session_state["obj_edit_status"] = objeto.status
+                st.session_state["obj_carregado"] = objeto.id_objeto
+
+        # Salvar e excluir usam o ID CARREGADO, não o digitado no campo.
+        id_carregado = st.session_state.get("obj_carregado")
+        if id_carregado:
+            st.caption(f"Editando o objeto de ID {id_carregado}.")
         with st.form("form_edicao_objeto"):
             titulo_edicao = st.text_input("Título *", key="obj_edit_titulo")
             id_categoria_edicao = ui.campo_id("ID da categoria", "obj_edit_categoria", True)
@@ -93,33 +154,33 @@ with aba_editar:
                 "Status *", ui.STATUS_OBJETO, key="obj_edit_status"
             )
             salvar = st.form_submit_button(
-                "Salvar alterações", type="primary", width="stretch", key="obj_edit_salvar"
+                "Salvar alterações", type="primary", width="stretch",
+                key="obj_edit_salvar", disabled=not id_carregado,
             )
 
         if salvar:
-            ui.validar_e_informar(
-                "Edição de objeto",
-                obrigatorios={
-                    "ID do objeto": id_objeto,
-                    "Título": titulo_edicao,
-                    "ID da categoria": id_categoria_edicao,
-                    "Status": status_edicao,
+            if executar(
+                "atualizar o objeto",
+                objeto_service.atualizar,
+                id_carregado,
+                {
+                    "titulo": titulo_edicao,
+                    "id_categoria": id_categoria_edicao,
+                    "descricao": descricao_edicao,
+                    "marca": marca_edicao,
+                    "cor": cor_edicao,
+                    "status": status_edicao,
                 },
-                numericos={
-                    "ID do objeto": id_objeto,
-                    "ID da categoria": id_categoria_edicao,
-                },
-            )
+            ):
+                st.success("Objeto atualizado.")
         st.caption(
             "A exclusão pode ser restrita pelo banco quando existirem registros "
             "ou anexos vinculados ao objeto."
         )
-        if ui.confirmar_exclusao("objeto", "Excluir objeto"):
-            ui.validar_e_informar(
-                "Exclusão de objeto",
-                obrigatorios={"ID do objeto": id_objeto},
-                numericos={"ID do objeto": id_objeto},
-            )
+        if id_carregado and ui.confirmar_exclusao("objeto", "Excluir objeto"):
+            if executar("excluir o objeto", objeto_service.excluir, id_carregado):
+                st.session_state.pop("obj_carregado", None)
+                st.success(f"Objeto {id_carregado} excluído.")
 
 with aba_fotos:
     with ui.cartao("fotos_objeto"):
@@ -132,19 +193,28 @@ with aba_fotos:
         )
         if arquivo is not None:
             st.image(arquivo, caption=arquivo.name, width=280)
-            st.caption("Pré-visualização local. O arquivo ainda não foi enviado.")
         else:
             st.caption("Nenhum arquivo selecionado.")
 
         if st.button("Enviar foto", icon=":material/upload:", key="obj_foto_enviar"):
-            if arquivo is None:
-                st.warning("Selecione uma imagem antes de enviar.")
-            else:
-                ui.validar_e_informar(
-                    "Envio de foto",
-                    obrigatorios={"ID do objeto": id_objeto_foto},
-                    numericos={"ID do objeto": id_objeto_foto},
-                )
+            # A imagem é gravada como dado binário (LONGBLOB) na tabela Anexo.
+            id_anexo = executar(
+                "enviar a foto", objeto_service.enviar_foto, id_objeto_foto, arquivo
+            )
+            if id_anexo:
+                st.success(f"Foto salva no banco com o ID {id_anexo}.")
 
         st.subheader("Fotos cadastradas", anchor=False)
-        ui.tabela_vazia(["ID", "Arquivo", "Tipo"], "Nenhuma foto carregada.")
+        linhas_fotos = []
+        if st.button("Consultar fotos", icon=":material/search:", key="obj_foto_consultar"):
+            fotos = executar(
+                "consultar as fotos", objeto_service.listar_fotos, id_objeto_foto
+            ) or []
+            linhas_fotos = [
+                {"ID": f.id_anexo, "Arquivo": f.nome_arquivo, "Tipo": f.tipo_arquivo}
+                for f in fotos
+            ]
+        if linhas_fotos:
+            st.dataframe(linhas_fotos, hide_index=True, width="stretch")
+        else:
+            ui.tabela_vazia(["ID", "Arquivo", "Tipo"], "Nenhuma foto carregada.")
