@@ -2,8 +2,18 @@
 
 from models.registro_perda import RegistroPerda
 from repositories import objeto_repository, perda_repository as repositorio
-from services.comum import a_partir_de, opcional, texto, validar_id
+from services.comum import (
+    a_partir_de,
+    exigir,
+    obrigatorio,
+    opcional,
+    salvar_alteracao,
+    texto,
+    validar_id,
+)
 from services.objeto_service import montar_objeto
+
+NAO_ENCONTRADO = "Nenhum registro de perda encontrado com esse ID."
 
 
 def registrar(dados):
@@ -47,3 +57,34 @@ def listar(filtros):
         if perda.id_objeto in objetos
         and a_partir_de(perda.data_perda, filtros.get("data_inicial"))
     ]
+
+
+def buscar(id_perda):
+    id_validado = validar_id(id_perda, "ID do registro de perda")
+    return exigir(repositorio.buscar_por_id(id_validado), NAO_ENCONTRADO)
+
+
+def atualizar(id_perda, dados):
+    """Altera os dados da perda. O objeto vinculado e a data de registro não mudam."""
+    id_validado = validar_id(id_perda, "ID do registro de perda")
+    atual = repositorio.buscar_por_id(id_validado)
+    if atual is None:
+        raise ValueError(NAO_ENCONTRADO)
+
+    descricao = texto(dados, "observacao") or texto(dados, "descricao")
+    perda = RegistroPerda(
+        id_perda=id_validado,
+        id_objeto=atual.id_objeto,
+        id_usuario=validar_id(dados.get("id_usuario"), "ID do usuário que perdeu"),
+        id_local=validar_id(dados.get("id_local"), "ID do local"),
+        data_perda=dados.get("data_perda") or atual.data_perda,
+        descricao=opcional(descricao, "Observações", 65535),
+        status=obrigatorio(texto(dados, "status"), "Status", 30),
+    )
+    return salvar_alteracao(repositorio, perda, id_validado, NAO_ENCONTRADO)
+
+
+def excluir(id_perda):
+    """Exclui a perda; FKs com RESTRICT podem impedir (erro 1451)."""
+    id_validado = validar_id(id_perda, "ID do registro de perda")
+    return exigir(repositorio.excluir(id_validado), NAO_ENCONTRADO)

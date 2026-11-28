@@ -4,8 +4,10 @@ from models.devolucao import Devolucao
 from repositories import anexo_repository, devolucao_repository as repositorio
 from repositories import encontro_repository, objeto_repository
 from services import reivindicacao_service
-from services.comum import opcional, texto, validar_id
+from services.comum import exigir, opcional, salvar_alteracao, texto, validar_id
 from services.objeto_service import montar_anexo
+
+NAO_ENCONTRADO = "Nenhuma devolução encontrada com esse ID."
 
 
 def registrar(dados):
@@ -44,6 +46,36 @@ def registrar(dados):
 
 def listar():
     return repositorio.listar()
+
+
+def buscar(id_devolucao):
+    id_validado = validar_id(id_devolucao, "ID da devolução")
+    return exigir(repositorio.buscar_por_id(id_validado), NAO_ENCONTRADO)
+
+
+def atualizar(id_devolucao, dados):
+    """Edita responsável e descrição. A reivindicação e a data não mudam."""
+    id_validado = validar_id(id_devolucao, "ID da devolução")
+    atual = repositorio.buscar_por_id(id_validado)
+    if atual is None:
+        raise ValueError(NAO_ENCONTRADO)
+
+    devolucao = Devolucao(
+        id_devolucao=id_validado,
+        id_reivindicacao=atual.id_reivindicacao,
+        id_funcionario_responsavel=validar_id(
+            dados.get("id_funcionario_responsavel"), "ID do funcionário responsável"
+        ),
+        descricao=opcional(texto(dados, "descricao"), "Descrição", 65535),
+        data_devolucao=atual.data_devolucao,
+    )
+    return salvar_alteracao(repositorio, devolucao, id_validado, NAO_ENCONTRADO)
+
+
+def excluir(id_devolucao):
+    """Exclui a devolução; anexos vinculados podem impedir (erro 1451)."""
+    id_validado = validar_id(id_devolucao, "ID da devolução")
+    return exigir(repositorio.excluir(id_validado), NAO_ENCONTRADO)
 
 
 def anexar_comprovante(id_devolucao, arquivo):

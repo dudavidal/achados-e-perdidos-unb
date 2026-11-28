@@ -13,7 +13,7 @@ if str(BASE_DIR) not in sys.path:
 import streamlit as st
 
 import ui
-from services import objeto_service
+from services import anexo_service, objeto_service
 from services.comum import mensagem_erro_banco
 
 TITULO = "Objetos"
@@ -205,16 +205,24 @@ with aba_fotos:
                 st.success(f"Foto salva no banco com o ID {id_anexo}.")
 
         st.subheader("Fotos cadastradas", anchor=False)
-        linhas_fotos = []
-        if st.button("Consultar fotos", icon=":material/search:", key="obj_foto_consultar"):
-            fotos = executar(
-                "consultar as fotos", objeto_service.listar_fotos, id_objeto_foto
-            ) or []
+        fotos = executar("consultar as fotos", objeto_service.listar_fotos, id_objeto_foto)
+        if fotos:
             linhas_fotos = [
                 {"ID": f.id_anexo, "Arquivo": f.nome_arquivo, "Tipo": f.tipo_arquivo}
                 for f in fotos
             ]
-        if linhas_fotos:
             st.dataframe(linhas_fotos, hide_index=True, width="stretch")
+            st.caption("Use o ID acima para visualizar ou baixar o arquivo na página Consultas.")
         else:
             ui.tabela_vazia(["ID", "Arquivo", "Tipo"], "Nenhuma foto carregada.")
+
+        st.subheader("Visualizar foto salva", anchor=False)
+        id_foto = ui.campo_id("ID do anexo", "obj_foto_ver_id", True)
+        if st.button("Ver foto", icon=":material/visibility:", key="obj_foto_ver"):
+            anexo = executar("carregar a foto", anexo_service.buscar, id_foto)
+            if anexo is not None:
+                st.session_state["obj_foto_selecionada"] = anexo
+
+        foto = st.session_state.get("obj_foto_selecionada")
+        if foto:
+            ui.visualizar_anexo(foto, key_prefix="objeto_foto")

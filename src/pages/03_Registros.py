@@ -216,3 +216,255 @@ with aba_consulta:
                 ["ID", "Objeto", "Local", "Usuário", "Data da perda", "Status"],
                 "Nenhuma perda carregada.",
             )
+
+
+# ---------------------------------------------------------------------------
+# Edição e exclusão dos registros (padrão: ID -> carregar -> alterar -> salvar)
+# ---------------------------------------------------------------------------
+
+MAPA_ENCONTRO = {
+    "enc_edit_posto": "id_posto",
+    "enc_edit_funcionario": "id_funcionario_recebeu",
+    "enc_edit_usuario": "id_usuario_encontrou",
+    "enc_edit_local": "local_exato_encontrado",
+    "enc_edit_status": "status",
+}
+MAPA_PERDA = {
+    "perda_edit_usuario": "id_usuario",
+    "perda_edit_local": "id_local",
+    "perda_edit_data": "data_perda",
+    "perda_edit_descricao": "descricao",
+    "perda_edit_status": "status",
+}
+
+
+def carregar(chave_sessao, mapa_widgets, funcao, id_registro, rotulo):
+    """Busca o registro e inicializa os widgets do formulário de edição."""
+    try:
+        dados = funcao(id_registro).to_dict()
+        st.session_state[chave_sessao] = dados
+        for chave, campo in mapa_widgets.items():
+            valor = dados.get(campo)
+            if campo == "data_perda" and valor is not None:
+                st.session_state[chave] = (
+                    valor.date() if hasattr(valor, "date") else valor
+                )
+            else:
+                st.session_state[chave] = "" if valor is None else str(valor)
+        if chave_sessao == "encontro_em_edicao":
+            st.session_state["enc_edit_anonimo"] = (
+                dados.get("id_usuario_encontrou") is None
+            )
+        st.info(f"{rotulo}: dados carregados. Altere os campos e salve.")
+    except ValueError as erro:
+        st.warning(str(erro))
+    except Exception as erro:
+        st.error(f"Não foi possível carregar o {rotulo}: {mensagem_erro_banco(erro)}")
+
+
+with st.expander("Editar ou excluir encontro", expanded=False):
+    with ui.cartao("edicao_encontro"):
+        st.subheader("Editar encontro", anchor=False)
+        id_edicao = ui.campo_id("ID do encontro", "enc_edit_id", True)
+        if st.button("Carregar dados", key="enc_edit_carregar"):
+            carregar(
+                "encontro_em_edicao",
+                MAPA_ENCONTRO,
+                encontro_service.buscar,
+                id_edicao,
+                "Encontro",
+            )
+
+        encontro_atual = st.session_state.get("encontro_em_edicao", {})
+        anonimo_atual = encontro_atual.get("id_usuario_encontrou") is None
+
+        with st.form("form_edicao_encontro"):
+            anonimo_edicao = st.checkbox(
+                "Entrega anônima (não registrar quem encontrou)",
+                value=anonimo_atual,
+                key="enc_edit_anonimo",
+            )
+            col_posto, col_func = st.columns(2)
+            with col_posto:
+                posto_edicao = ui.campo_id(
+                    "ID do posto de coleta",
+                    "enc_edit_posto",
+                    True,
+                    valor=encontro_atual.get("id_posto"),
+                )
+            with col_func:
+                func_edicao = ui.campo_id(
+                    "ID do funcionário que recebeu",
+                    "enc_edit_funcionario",
+                    True,
+                    valor=encontro_atual.get("id_funcionario_recebeu"),
+                )
+            id_encontrou_edicao = ui.campo_id(
+                "ID de quem encontrou",
+                "enc_edit_usuario",
+                obrigatorio=not anonimo_edicao,
+                valor=encontro_atual.get("id_usuario_encontrou"),
+            )
+            local_edicao = st.text_input(
+                "Local exato onde foi encontrado",
+                value=encontro_atual.get("local_exato_encontrado") or "",
+                key="enc_edit_local",
+            )
+            status_edicao = st.selectbox(
+                "Status do objeto",
+                ui.STATUS_OBJETO,
+                index=(
+                    ui.STATUS_OBJETO.index(encontro_atual["status"])
+                    if encontro_atual.get("status") in ui.STATUS_OBJETO
+                    else 0
+                ),
+                key="enc_edit_status",
+            )
+            salvar_edicao = st.form_submit_button(
+                "Salvar alterações", type="primary", width="stretch", key="enc_edit_salvar"
+            )
+
+        if salvar_edicao:
+            ok = executar(
+                "atualizar o encontro",
+                encontro_service.atualizar,
+                id_edicao,
+                {
+                    "anonimo": anonimo_edicao,
+                    "id_usuario_encontrou": id_encontrou_edicao,
+                    "id_posto": posto_edicao,
+                    "id_funcionario_recebeu": func_edicao,
+                    "local_exato_encontrado": local_edicao,
+                    "status": status_edicao,
+                },
+            )
+            if ok:
+                st.success(f"Encontro {id_edicao} atualizado.")
+                st.session_state.pop("encontro_em_edicao", None)
+
+    with ui.cartao("exclusao_encontro"):
+        st.subheader("Excluir encontro", anchor=False)
+        st.caption("Confira os dados antes de excluir. A exclusão não remove o objeto.")
+        id_exclusao = ui.campo_id("ID do encontro", "enc_excluir_id", True)
+        if st.button("Ver dados", icon=":material/visibility:", key="enc_ver_excluir"):
+            try:
+                registro = encontro_service.buscar(id_exclusao)
+                st.session_state["encontro_para_excluir"] = registro.to_dict()
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                st.error(f"Não foi possível carregar o encontro: {mensagem_erro_banco(erro)}")
+
+        alvo = st.session_state.get("encontro_para_excluir", {})
+        if alvo:
+            st.info(
+                f"ID {alvo['id_registro']} · Objeto {alvo['id_objeto']} · "
+                f"Posto {alvo['id_posto']} · Status {alvo['status']}"
+            )
+            if ui.confirmar_exclusao("encontro", "Excluir encontro"):
+                if executar(
+                    "excluir o encontro", encontro_service.excluir, alvo["id_registro"]
+                ):
+                    st.success(f"Encontro {alvo['id_registro']} excluído.")
+                    st.session_state.pop("encontro_para_excluir", None)
+
+
+with st.expander("Editar ou excluir perda", expanded=False):
+    with ui.cartao("edicao_perda"):
+        st.subheader("Editar perda", anchor=False)
+        id_edicao_perda = ui.campo_id("ID da perda", "perda_edit_id", True)
+        if st.button("Carregar dados", key="perda_edit_carregar"):
+            carregar(
+                "perda_em_edicao",
+                MAPA_PERDA,
+                perda_service.buscar,
+                id_edicao_perda,
+                "Perda",
+            )
+
+        perda_atual = st.session_state.get("perda_em_edicao", {})
+        with st.form("form_edicao_perda"):
+            col_usuario, col_local = st.columns(2)
+            with col_usuario:
+                usuario_edicao = ui.campo_id(
+                    "ID do usuário que perdeu",
+                    "perda_edit_usuario",
+                    True,
+                    valor=perda_atual.get("id_usuario"),
+                )
+            with col_local:
+                local_edicao_perda = ui.campo_id(
+                    "ID do local",
+                    "perda_edit_local",
+                    True,
+                    valor=perda_atual.get("id_local"),
+                )
+            data_edicao = st.date_input(
+                "Data da perda",
+                value=perda_atual.get("data_perda"),
+                key="perda_edit_data",
+            )
+            descricao_edicao = st.text_area(
+                "Observações",
+                value=perda_atual.get("descricao") or "",
+                key="perda_edit_descricao",
+            )
+            status_edicao_perda = st.selectbox(
+                "Status do objeto",
+                ui.STATUS_OBJETO,
+                index=(
+                    ui.STATUS_OBJETO.index(perda_atual["status"])
+                    if perda_atual.get("status") in ui.STATUS_OBJETO
+                    else 0
+                ),
+                key="perda_edit_status",
+            )
+            salvar_perda = st.form_submit_button(
+                "Salvar alterações",
+                type="primary",
+                width="stretch",
+                key="perda_edit_salvar",
+            )
+
+        if salvar_perda:
+            ok = executar(
+                "atualizar a perda",
+                perda_service.atualizar,
+                id_edicao_perda,
+                {
+                    "id_usuario": usuario_edicao,
+                    "id_local": local_edicao_perda,
+                    "data_perda": data_edicao,
+                    "observacao": descricao_edicao,
+                    "status": status_edicao_perda,
+                },
+            )
+            if ok:
+                st.success(f"Perda {id_edicao_perda} atualizada.")
+                st.session_state.pop("perda_em_edicao", None)
+
+    with ui.cartao("exclusao_perda"):
+        st.subheader("Excluir perda", anchor=False)
+        st.caption("Confira os dados antes de excluir. A exclusão não remove o objeto.")
+        id_exclusao_perda = ui.campo_id("ID da perda", "perda_excluir_id", True)
+        if st.button("Ver dados", icon=":material/visibility:", key="perda_ver_excluir"):
+            try:
+                registro = perda_service.buscar(id_exclusao_perda)
+                st.session_state["perda_para_excluir"] = registro.to_dict()
+            except ValueError as erro:
+                st.warning(str(erro))
+            except Exception as erro:
+                st.error(f"Não foi possível carregar a perda: {mensagem_erro_banco(erro)}")
+
+        alvo_perda = st.session_state.get("perda_para_excluir", {})
+        if alvo_perda:
+            st.info(
+                f"ID {alvo_perda['id_perda']} · Objeto {alvo_perda['id_objeto']} · "
+                f"Usuário {alvo_perda['id_usuario']} · Status {alvo_perda['status']}"
+            )
+            if ui.confirmar_exclusao("perda", "Excluir perda"):
+                if executar(
+                    "excluir a perda", perda_service.excluir, alvo_perda["id_perda"]
+                ):
+                    st.success(f"Perda {alvo_perda['id_perda']} excluída.")
+                    st.session_state.pop("perda_para_excluir", None)

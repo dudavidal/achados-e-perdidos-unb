@@ -41,10 +41,16 @@ def cartao(chave: str):
     return st.container(key=f"page_card_{chave}", height="stretch")
 
 
-def campo_id(label: str, chave: str, obrigatorio: bool = False) -> str:
-    """Campo de identificador; a lista de IDs virá da camada de persistência."""
+def campo_id(
+    label: str,
+    chave: str,
+    obrigatorio: bool = False,
+    valor: str | int | None = "",
+) -> str:
+    """Campo de identificador; aceita valor inicial para formulários de edição."""
     return st.text_input(
         f"{label}{' *' if obrigatorio else ''}",
+        value="" if valor is None else str(valor),
         placeholder="Somente números",
         key=chave,
         help="Informe o ID exibido pela consulta correspondente.",
@@ -93,11 +99,39 @@ def validar_e_informar(
 def tabela_vazia(colunas: list[str], mensagem: str) -> None:
     """Mostra o cabeçalho da tabela e um estado vazio, sem dados simulados."""
     st.dataframe(pd.DataFrame(columns=colunas), hide_index=True, width="stretch")
-    st.caption(f"{mensagem} Os dados aparecerão aqui após a integração.")
+    st.caption(mensagem)
+
+
+def visualizar_anexo(anexo, key_prefix: str = "anexo") -> None:
+    if anexo is None:
+        st.info("Nenhum anexo selecionado.")
+        return
+
+    dados = getattr(anexo, "arquivo", None)
+    if isinstance(dados, (bytearray, memoryview)):
+        dados = bytes(dados)
+
+    if not dados:
+        st.warning("O anexo não possui conteúdo binário.")
+        return
+
+    nome = getattr(anexo, "nome_arquivo", "anexo")
+    tipo = (getattr(anexo, "tipo_arquivo", "") or "").lower()
+
+    if "image" in tipo or nome.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+        st.image(dados, caption=nome)
+
+    st.download_button(
+        label=f"Baixar {nome}",
+        data=dados,
+        file_name=nome,
+        mime=getattr(anexo, "tipo_arquivo", None) or "application/octet-stream",
+        key=f"{key_prefix}_download_{getattr(anexo, 'id_anexo', nome)}",
+    )
 
 
 def confirmar_exclusao(chave: str, rotulo: str = "Excluir") -> bool:
-    """Confirmação visual das telas que ainda não têm CRUD."""
+    """Confirmação visual antes de excluir um registro."""
     confirmado = st.checkbox("Confirmo a exclusão deste registro", key=f"conf_{chave}")
     return st.button(
         rotulo,

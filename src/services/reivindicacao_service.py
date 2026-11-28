@@ -3,7 +3,14 @@
 from models.atendimento import Atendimento
 from models.reivindicacao import Reivindicacao
 from repositories import atendimento_repository, reivindicacao_repository as repositorio
-from services.comum import exigir, obrigatorio, opcional, texto, validar_id
+from services.comum import (
+    exigir,
+    obrigatorio,
+    opcional,
+    salvar_alteracao,
+    texto,
+    validar_id,
+)
 
 NAO_ENCONTRADO = "Nenhuma reivindicação encontrada com esse ID."
 
@@ -58,3 +65,35 @@ def analisar(id_reivindicacao, id_funcionario, aprovada, observacao=""):
     reivindicacao.status_analise = resultado
     repositorio.atualizar(reivindicacao)
     return id_atendimento
+
+
+def atualizar(id_reivindicacao, dados):
+    """Edita os dados da solicitação.
+
+    O status da análise não é alterado aqui: a mudança para Aprovada/Recusada
+    continua sendo feita por analisar(), que também grava o Atendimento.
+    """
+    id_validado = validar_id(id_reivindicacao, "ID da reivindicação")
+    atual = buscar(id_validado)
+    id_perda = texto(dados, "id_perda")
+
+    reivindicacao = Reivindicacao(
+        id_reivindicacao=id_validado,
+        id_registro=validar_id(dados.get("id_registro"), "ID do registro de encontro"),
+        id_usuario_reclamante=validar_id(
+            dados.get("id_usuario_reclamante"), "ID do usuário reclamante"
+        ),
+        id_perda=validar_id(id_perda, "ID da perda vinculada") if id_perda else None,
+        data_solicitacao=atual.data_solicitacao,
+        descricao_comprovacao=obrigatorio(
+            texto(dados, "descricao_comprovacao"), "Descrição da comprovação", 65535
+        ),
+        status_analise=atual.status_analise,
+    )
+    return salvar_alteracao(repositorio, reivindicacao, id_validado, NAO_ENCONTRADO)
+
+
+def excluir(id_reivindicacao):
+    """Exclui a reivindicação; Atendimento/Devolução podem impedir (erro 1451)."""
+    id_validado = validar_id(id_reivindicacao, "ID da reivindicação")
+    return exigir(repositorio.excluir(id_validado), NAO_ENCONTRADO)
