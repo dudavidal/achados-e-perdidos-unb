@@ -44,6 +44,10 @@ Os mesmos nomes estão em `.env.example`. Sem isso, o app abre normalmente, mas 
 
 O CRUD de **Usuário** está implementado e serve de modelo para as outras entidades. Os demais formulários seguem apenas visuais por enquanto.
 
+## Uso de IA
+
+A IA ajudou a organizar a interface e a escrever a camada de persistência (modelos e repositórios), conferindo nomes, tipos e chaves estrangeiras com o `sql/01_schema.sql`. O SQL, as regras de negócio e a validação final foram revisados pelo grupo.
+
 ## Equipe
 
 Maria Eduarda Vidal Macedo de Brito · Pablo Rafael Nunes Oliveria · Renan de Almeida Freire
