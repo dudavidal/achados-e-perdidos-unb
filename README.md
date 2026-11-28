@@ -52,7 +52,6 @@ O CRUD de **Usuário** está implementado e serve de modelo para as outras entid
 
 ## Uso de IA
 
-A IA ajudou a organizar a interface e a escrever a camada de persistência (modelos e repositórios), conferindo nomes, tipos e chaves estrangeiras com o `sql/01_schema.sql`. O SQL, as regras de negócio e a validação final foram revisados pelo grupo.
 
 ## Equipe
 
