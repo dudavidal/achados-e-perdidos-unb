@@ -28,6 +28,8 @@ def conectar() -> Iterator[Any]:
         user=os.getenv("DB_USER", "root"),
         password=os.getenv("DB_PASSWORD", ""),
         database=os.getenv("DB_NAME", "achados_e_perdidos"),
+        charset="utf8mb4",
+        collation="utf8mb4_unicode_ci",
     )
     try:
         yield conexao

@@ -1,67 +1,85 @@
 # Achados e Perdidos UnB
 
-Um sistema para registrar objetos perdidos e encontrados na UnB. É um projeto da disciplina de Banco de Dados (CIC0097), feito para estudar modelagem e operações com banco.
-
-A interface abre direto, sem login.
+Sistema para registrar objetos perdidos e encontrados na UnB (CIC0097). A interface abre direto, sem login.
 
 ## Como rodar
 
-Precisa ter Python 3.10 ou mais recente. Abra um terminal na pasta do projeto e rode:
+### 1. Instale o Python
 
-```bash
+Use Python 3.10 ou mais recente. Na pasta do projeto:
+
+```powershell
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-streamlit run src/main.py
 ```
 
-Depois abra o endereço que aparecer no terminal, normalmente `http://localhost:8501`.
+No Linux ou macOS, ative com `source .venv/bin/activate`.
 
-Se o ambiente virtual já estiver ativo, pode pular os dois primeiros comandos. Para encerrar o app, dá um `Ctrl+C` no terminal.
+### 2. Configure o MySQL
 
-## Banco de dados
-
-Crie o banco no MySQL e aplique os scripts nesta ordem:
-
-```bash
-sql/01_schema.sql
-sql/05_dados.sql
-python sql/06_inserir_anexos.py
-```
-
-O nome padrão usado pelo app é `achados_e_perdidos`. Os arquivos `sql/02_views.sql`, `sql/03_procedures.sql` e `sql/04_triggers.sql` estão reservados aos objetos do banco; se o grupo criá-los, aplique-os depois.
-
-Configure a conexão copiando `.env.example` para `.env` e preenchendo sua senha. O projeto carrega `.env` automaticamente (`python-dotenv`); depois disso, você pode abrir o Streamlit normalmente:
-
-```bash
-streamlit run src/main.py
-```
-
-Também é possível definir as variáveis no terminal, que têm prioridade sobre o `.env`:
+Precisa de um MySQL 8 rodando na porta 3306. Copie o arquivo de exemplo e preencha a senha real:
 
 ```powershell
-$env:DB_HOST="localhost"
-$env:DB_PORT="3306"
-$env:DB_USER="root"
-$env:DB_PASSWORD="sua_senha"
-$env:DB_NAME="achados_e_perdidos"
+Copy-Item .env.example .env
 ```
 
-Os mesmos nomes estão em `.env.example`. O arquivo `.env` real é ignorado pelo Git, então a senha não vai para o repositório. Sem credenciais válidas, o app abre normalmente, mas os botões que usam o banco avisam que não foi possível conectar.
+Edite o `.env`:
+
+```
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=sua_senha
+DB_NAME=achados_e_perdidos
+```
+
+Crie o banco uma vez, no MySQL:
+
+```sql
+CREATE DATABASE achados_e_perdidos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+### 3. Crie as tabelas e insira os dados
+
+Execute os arquivos nesta ordem:
+
+1. `sql/01_schema.sql` — cria as 13 tabelas
+2. `sql/05_dados.sql` — insere os dados de teste
+3. `python sql/06_inserir_anexos.py` — grava as fotos de `sql/anexos/`
+
+Se você estiver reaproveitando um banco antigo que mostra `Funcion?rio`, execute `sql/07_corrigir_codificacao.sql` uma vez. Em um banco recém-criado, não precisa.
+
+### 4. Abra o sistema
+
+```bash
+streamlit run src/main.py
+```
+
+Acesse `http://localhost:8501`. Para encerrar, dê `Ctrl+C` no terminal.
+
+## Como usar
+
+O menu fica na lateral:
+
+- **Início** — apresentação do sistema
+- **Cadastros** — usuários/funcionários e objetos
+- **Operações** — registros de encontro e perda, reivindicações e devoluções
+- **Auxiliares e consultas** — categorias, locais, postos de coleta, histórico e relatórios Q1 a Q10
+
+Em cada tela: use a busca e os filtros, clique em uma linha da tabela e depois em **Cadastrar**, **Editar** ou **Excluir**. A edição abre com os dados atuais e a exclusão pede confirmação. Os seletores mostram nomes e descrições, então não é preciso digitar IDs.
 
 ## Onde está cada coisa
 
-- `src/main.py` — abre o app e monta o menu.
-- `src/pages/` — telas de usuários, objetos, registros, reivindicações, cadastros auxiliares e consultas, já conectadas ao MySQL.
-- `src/models/`, `src/services/`, `src/repositories/` e `src/database/` — camada de dados (tela → serviço → repositório → SQL).
-- `sql/` — schema, dados de teste, imagens e arquivos reservados a views/procedures/triggers.
-
-O CRUD está implementado para usuários, funcionários, objetos, registros, reivindicações, devoluções e cadastros auxiliares. `Atendimento` é gravado pela análise e `HistoricoStatus` é consultado; a escrita automática do histórico depende do trigger do grupo.
+- `src/main.py` — abre o app e monta o menu
+- `src/pages/` — telas do sistema
+- `src/ui_crud.py` — padrão de busca, tabela, filtros e formulários
+- `src/database/`, `src/repositories/`, `src/services/`, `src/models/` — acesso ao banco
+- `sql/` — scripts, dados de teste e fotos
 
 ## Uso de IA
 
 A preencher pelo grupo.
-
 
 ## Equipe
 

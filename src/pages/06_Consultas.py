@@ -1,7 +1,7 @@
 """Consultas, histórico de status e relatórios ligados ao MySQL.
 
-Os filtros chamam os services; os relatórios executam as consultas Q1–Q10
-definidas em sql/05_dados.sql e disponíveis em services/consulta_service.py.
+Mantém as consultas Q1–Q10 de sql/05_dados.sql, agora com seletores por nome
+em vez de campos de ID.
 """
 
 from pathlib import Path
@@ -15,9 +15,12 @@ import pandas as pd
 import streamlit as st
 
 import ui
+import ui_crud
 from services import (
     anexo_service,
+    categoria_service,
     consulta_service,
+    devolucao_service,
     encontro_service,
     objeto_service,
     perda_service,
@@ -33,7 +36,6 @@ DESCRICAO = (
 
 
 def executar(acao, funcao, *args):
-    """Chama o service e mostra o erro na tela. Devolve None se der erro."""
     try:
         return funcao(*args)
     except ValueError as erro:
@@ -44,12 +46,43 @@ def executar(acao, funcao, *args):
 
 
 def mostrar(linhas: list[dict], colunas: list[str], mensagem: str) -> None:
-    """Mostra uma tabela com dados reais ou o estado vazio padronizado."""
     if not linhas:
         ui.tabela_vazia(colunas, mensagem)
         return
     st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
     st.caption(f"{len(linhas)} registro(s) encontrado(s).")
+
+
+def opcoes_categorias():
+    return [
+        (categoria.id_categoria, categoria.nome_categoria)
+        for categoria in categoria_service.listar()
+    ]
+
+
+def opcoes_objetos():
+    return [
+        (objeto.id_objeto, f"{objeto.titulo} · {objeto.status}")
+        for objeto in objeto_service.listar({})
+    ]
+
+
+def opcoes_devolucoes():
+    return [
+        (devolucao.id_devolucao, f"Devolução {devolucao.id_devolucao}")
+        for devolucao in devolucao_service.listar()
+    ]
+
+
+def opcoes_encontros():
+    return [
+        (registro.id_registro, f"{objeto.titulo} · {registro.status}")
+        for registro, objeto in encontro_service.listar({})
+    ]
+
+
+def opcoes_anexos():
+    return [(anexo.id_anexo, anexo.nome_arquivo) for anexo in anexo_service.listar()]
 
 
 ui.cabecalho(TITULO, DESCRICAO)
@@ -63,9 +96,14 @@ with aba_consultas:
         st.subheader("Filtros", anchor=False)
         col_termo, col_categoria, col_status, col_analise = st.columns(4)
         with col_termo:
-            termo = st.text_input("Termo no título", key="consulta_termo")
+            termo = st.text_input(
+                "Termo no título", type="search",
+                icon=":material/search:", key="consulta_termo",
+            )
         with col_categoria:
-            id_categoria = ui.campo_id("ID da categoria", "consulta_categoria")
+            id_categoria = ui_crud.seletor(
+                "Categoria", opcoes_categorias, "consulta_categoria"
+            )
         with col_status:
             status = st.selectbox(
                 "Status do objeto", ["Todos"] + ui.STATUS_OBJETO, key="consulta_status"
@@ -84,12 +122,13 @@ with aba_consultas:
         with col_botao:
             st.write("")
             consultar = st.button(
-                "Consultar", icon=":material/search:", key="consulta_buscar"
+                "Consultar", icon=":material/search:", type="primary",
+                width="stretch", key="consulta_buscar",
             )
 
     filtros = {
         "titulo": termo,
-        "id_categoria": id_categoria,
+        "id_categoria": "" if id_categoria is None else id_categoria,
         "status": "" if status == "Todos" else status,
         "data_inicial": data_inicial,
         "data_final": data_final,
@@ -108,47 +147,47 @@ with aba_consultas:
         st.session_state["consulta_resultados"] = {
             "objetos": [
                 {
-                    "ID": o.id_objeto,
-                    "Título": o.titulo,
-                    "Categoria": o.id_categoria,
-                    "Marca": o.marca or "",
-                    "Cor": o.cor or "",
-                    "Status": o.status,
-                    "Cadastro": o.data_cadastro,
+                    "ID": objeto.id_objeto,
+                    "Título": objeto.titulo,
+                    "Categoria": objeto.id_categoria,
+                    "Marca": objeto.marca or "",
+                    "Cor": objeto.cor or "",
+                    "Status": objeto.status,
+                    "Cadastro": objeto.data_cadastro,
                 }
-                for o in objetos
+                for objeto in objetos
             ],
             "encontros": [
                 {
-                    "ID": r.id_registro,
-                    "Objeto": f"{o.id_objeto} · {o.titulo}",
-                    "Posto": r.id_posto,
-                    "Quem encontrou": str(r.id_usuario_encontrou or "Anônimo"),
-                    "Recebeu": r.id_funcionario_recebeu,
-                    "Status": r.status,
+                    "ID": registro.id_registro,
+                    "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                    "Posto": registro.id_posto,
+                    "Quem encontrou": str(registro.id_usuario_encontrou or "Anônimo"),
+                    "Recebeu": registro.id_funcionario_recebeu,
+                    "Status": registro.status,
                 }
-                for r, o in encontros
+                for registro, objeto in encontros
             ],
             "perdas": [
                 {
-                    "ID": p.id_perda,
-                    "Objeto": f"{o.id_objeto} · {o.titulo}",
-                    "Local": p.id_local,
-                    "Usuário": p.id_usuario,
-                    "Data da perda": p.data_perda,
-                    "Status": p.status,
+                    "ID": perda.id_perda,
+                    "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                    "Local": perda.id_local,
+                    "Usuário": perda.id_usuario,
+                    "Data da perda": perda.data_perda,
+                    "Status": perda.status,
                 }
-                for p, o in perdas
+                for perda, objeto in perdas
             ],
             "reivindicacoes": [
                 {
-                    "ID": r.id_reivindicacao,
-                    "Objeto": r.id_registro,
-                    "Reclamante": r.id_usuario_reclamante,
-                    "Solicitação": r.data_solicitacao,
-                    "Análise": r.status_analise,
+                    "ID": reivindicacao.id_reivindicacao,
+                    "Objeto": reivindicacao.id_registro,
+                    "Reclamante": reivindicacao.id_usuario_reclamante,
+                    "Solicitação": reivindicacao.data_solicitacao,
+                    "Análise": reivindicacao.status_analise,
                 }
-                for r in reivindicacoes
+                for reivindicacao in reivindicacoes
             ],
         }
 
@@ -189,30 +228,30 @@ with aba_consultas:
 with aba_historico:
     with ui.cartao("consulta_historico"):
         st.subheader("Histórico de status", anchor=False)
-        id_registro = ui.campo_id("ID do registro de encontro", "hist_registro", True)
-        if st.button("Consultar histórico", key="hist_consultar"):
+        id_registro = ui_crud.seletor(
+            "Encontro", opcoes_encontros, "hist_registro", "— Selecione um encontro —"
+        )
+        if id_registro is None:
+            st.caption("Selecione um encontro para consultar o histórico.")
+            historico = []
+        else:
             historico = executar(
                 "consultar o histórico",
                 encontro_service.listar_historico,
                 id_registro,
-            )
-            if historico is not None:
-                st.session_state["consulta_historico"] = [
-                    {
-                        "De": h.status_anterior,
-                        "Para": h.status_novo,
-                        "Funcionário": str(h.id_funcionario or "-"),
-                        "Data": h.data_alteracao,
-                    }
-                    for h in historico
-                ]
+            ) or []
         mostrar(
-            st.session_state.get("consulta_historico", []),
+            [
+                {
+                    "De": item.status_anterior,
+                    "Para": item.status_novo,
+                    "Funcionário": str(item.id_funcionario or "-"),
+                    "Data": item.data_alteracao,
+                }
+                for item in historico
+            ],
             ["De", "Para", "Funcionário", "Data"],
-            "Nenhuma alteração de status encontrada para este registro.",
-        )
-        st.caption(
-            "As alterações de status são registradas na tabela HistoricoStatus."
+            "Nenhuma alteração de status encontrada para este encontro.",
         )
 
 with aba_anexos:
@@ -223,53 +262,55 @@ with aba_anexos:
         )
         col_objeto, col_devolucao, col_nome = st.columns(3)
         with col_objeto:
-            anexo_objeto = ui.campo_id("ID do objeto", "anexo_objeto")
+            anexo_objeto = ui_crud.seletor("Objeto", opcoes_objetos, "anexo_objeto")
         with col_devolucao:
-            anexo_devolucao = ui.campo_id("ID da devolução", "anexo_devolucao")
+            anexo_devolucao = ui_crud.seletor(
+                "Devolução", opcoes_devolucoes, "anexo_devolucao"
+            )
         with col_nome:
-            anexo_nome = st.text_input("Nome do arquivo", key="anexo_nome")
-        if st.button("Buscar anexos", icon=":material/search:", key="anexo_buscar"):
+            anexo_nome = st.text_input(
+                "Nome do arquivo", type="search", key="anexo_nome"
+            )
+        if st.button(
+            "Buscar anexos", icon=":material/search:", type="primary",
+            width="stretch", key="anexo_buscar",
+        ):
             anexos = executar(
                 "consultar os anexos",
                 anexo_service.listar,
-                anexo_objeto,
-                anexo_devolucao,
+                anexo_objeto or "",
+                anexo_devolucao or "",
                 anexo_nome,
             )
             if anexos is not None:
                 st.session_state["anexos_encontrados"] = [
                     {
-                        "ID": a.id_anexo,
-                        "Objeto": a.id_objeto or "-",
-                        "Devolução": a.id_devolucao or "-",
-                        "Arquivo": a.nome_arquivo,
-                        "Tipo": a.tipo_arquivo,
-                        "Bytes": len(a.arquivo),
+                        "ID": anexo.id_anexo,
+                        "Objeto": anexo.id_objeto or "-",
+                        "Devolução": anexo.id_devolucao or "-",
+                        "Arquivo": anexo.nome_arquivo,
+                        "Tipo": anexo.tipo_arquivo,
+                        "Bytes": len(anexo.arquivo),
                     }
-                    for a in anexos
+                    for anexo in anexos
                 ]
 
-        anexos = st.session_state.get("anexos_encontrados", [])
-        if anexos:
-            st.dataframe(pd.DataFrame(anexos), hide_index=True, width="stretch")
-            st.caption(f"{len(anexos)} anexo(s) encontrado(s).")
-        else:
-            ui.tabela_vazia(
-                ["ID", "Objeto", "Devolução", "Arquivo", "Tipo", "Bytes"],
-                "Nenhum anexo encontrado com esses filtros.",
-            )
+        mostrar(
+            st.session_state.get("anexos_encontrados", []),
+            ["ID", "Objeto", "Devolução", "Arquivo", "Tipo", "Bytes"],
+            "Nenhum anexo encontrado com esses filtros.",
+        )
 
         st.subheader("Visualizar anexo", anchor=False)
-        id_anexo = ui.campo_id("ID do anexo", "anexo_id_visualizar", True)
-        if st.button("Ver anexo", icon=":material/visibility:", key="anexo_ver"):
+        id_anexo = ui_crud.seletor(
+            "Anexo", opcoes_anexos, "anexo_id_visualizar", "— Selecione um anexo —"
+        )
+        if id_anexo is None:
+            st.caption("Selecione um anexo para visualizar ou baixar o arquivo.")
+        else:
             anexo = executar("carregar o anexo", anexo_service.buscar, id_anexo)
             if anexo is not None:
-                st.session_state["anexo_selecionado"] = anexo
-
-        selecionado = st.session_state.get("anexo_selecionado")
-        if selecionado:
-            ui.visualizar_anexo(selecionado, key_prefix="consultas_anexo")
-
+                ui.visualizar_anexo(anexo, key_prefix="consultas_anexo")
 
 with aba_relatorios:
     with ui.cartao("gerar_relatorio"):
@@ -290,6 +331,8 @@ with aba_relatorios:
             if st.button(
                 "Gerar relatório",
                 icon=":material/bar_chart:",
+                type="primary",
+                width="stretch",
                 key="relatorio_gerar",
             ):
                 linhas = executar("gerar o relatório", consulta_service.relatorio, tipo)

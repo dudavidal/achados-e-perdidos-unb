@@ -1,7 +1,7 @@
-"""Formulários de registro de objetos encontrados e perdidos.
+"""Registros de encontro e perda com CRUD padronizado.
 
-Cada registro cria o Objeto e o registro que aponta para ele
-(ver encontro_service.registrar e perda_service.registrar).
+O cadastro continua chamando ``registrar``: cria o Objeto e o registro
+relacionado. Edição, exclusão e consultas seguem para os services de origem.
 """
 
 from datetime import date
@@ -12,10 +12,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
+import pandas as pd
 import streamlit as st
 
 import ui
-from services import encontro_service, perda_service
+import ui_crud
+from services import (
+    categoria_service,
+    encontro_service,
+    funcionario_service,
+    local_service,
+    perda_service,
+    posto_coleta_service,
+    usuario_service,
+)
 from services.comum import mensagem_erro_banco
 
 TITULO = "Registros"
@@ -26,10 +36,6 @@ DESCRICAO = (
 
 
 def executar(acao, funcao, *args):
-    """Chama o service e mostra o erro na tela. Devolve None se der erro.
-
-    Erro de preenchimento (ValueError) vira aviso amarelo; erro do banco, vermelho.
-    """
     try:
         return funcao(*args)
     except ValueError as erro:
@@ -39,118 +45,295 @@ def executar(acao, funcao, *args):
     return None
 
 
+def opcoes_categorias():
+    return [
+        (categoria.id_categoria, categoria.nome_categoria)
+        for categoria in categoria_service.listar()
+    ]
+
+
+def opcoes_usuarios():
+    return [
+        (usuario.id_usuario, f"{usuario.nome} · {usuario.email}")
+        for usuario in usuario_service.listar({})
+    ]
+
+
+def opcoes_postos():
+    locais = {local.id_local: local for local in local_service.listar()}
+    return [
+        (
+            posto.id_posto,
+            posto.nome_posto
+            + (
+                f" · {locais[posto.id_local].campus}"
+                if posto.id_local in locais
+                else ""
+            ),
+        )
+        for posto in posto_coleta_service.listar()
+    ]
+
+
+def opcoes_funcionarios():
+    usuarios = {usuario.id_usuario: usuario for usuario in usuario_service.listar({})}
+    return [
+        (
+            funcionario.id_funcionario,
+            (
+                f"{usuarios[funcionario.id_usuario].nome if funcionario.id_usuario in usuarios else 'Usuário ' + str(funcionario.id_usuario)}"
+                f" · {funcionario.cargo}"
+            ),
+        )
+        for funcionario in funcionario_service.listar()
+    ]
+
+
+def opcoes_locais():
+    return [
+        (local.id_local, f"{local.campus} · {local.bloco_predio}")
+        for local in local_service.listar()
+    ]
+
+
+def opcoes_encontros():
+    return [
+        (
+            registro.id_registro,
+            f"{objeto.titulo} · {registro.status} · {registro.data_hora_entrega}",
+        )
+        for registro, objeto in encontro_service.listar({})
+    ]
+
+
+def buscar_encontro(id_registro):
+    """Devolve o encontro com o campo derivado 'anonimo' para o formulário."""
+    registro = encontro_service.buscar(id_registro)
+    dados = registro.to_dict()
+    dados["anonimo"] = registro.id_usuario_encontrou is None
+    return dados
+
+
+def buscar_perda(id_perda):
+    """Devolve a perda com o campo 'observacao' usado no formulário."""
+    perda = perda_service.buscar(id_perda)
+    dados = perda.to_dict()
+    dados["observacao"] = perda.descricao or ""
+    return dados
+
+
+def listar_encontros():
+    usuarios = {usuario.id_usuario: usuario for usuario in usuario_service.listar({})}
+    postos = {posto.id_posto: posto for posto in posto_coleta_service.listar()}
+    funcionarios = {
+        funcionario.id_funcionario: funcionario
+        for funcionario in funcionario_service.listar()
+    }
+    registros = []
+    for registro, objeto in encontro_service.listar({}):
+        usuario = usuarios.get(registro.id_usuario_encontrou)
+        posto = postos.get(registro.id_posto)
+        funcionario = funcionarios.get(registro.id_funcionario_recebeu)
+        brutos = registro.to_dict()
+        brutos["status_objeto"] = objeto.status if objeto else ""
+        registros.append(
+            ui_crud.Registro(
+                registro.id_registro,
+                {
+                    "Objeto": objeto.titulo if objeto else "—",
+                    "Posto": posto.nome_posto if posto else "—",
+                    "Quem encontrou": usuario.nome if usuario else "Anônimo",
+                    "Recebeu": funcionario.cargo if funcionario else "—",
+                    "Entrega": str(registro.data_hora_entrega or "—"),
+                    "Status": registro.status,
+                },
+                brutos,
+            )
+        )
+    return registros
+
+
+def listar_perdas():
+    usuarios = {usuario.id_usuario: usuario for usuario in usuario_service.listar({})}
+    locais = {local.id_local: local for local in local_service.listar()}
+    registros = []
+    for perda, objeto in perda_service.listar({}):
+        usuario = usuarios.get(perda.id_usuario)
+        local = locais.get(perda.id_local)
+        brutos = perda.to_dict()
+        brutos["status_objeto"] = objeto.status if objeto else ""
+        registros.append(
+            ui_crud.Registro(
+                perda.id_perda,
+                {
+                    "Objeto": objeto.titulo if objeto else "—",
+                    "Local": f"{local.campus} · {local.bloco_predio}" if local else "—",
+                    "Usuário": usuario.nome if usuario else "—",
+                    "Data da perda": str(perda.data_perda or "—"),
+                    "Status": perda.status,
+                },
+                brutos,
+            )
+        )
+    return registros
+
+
+dados_objeto = [
+    ui_crud.Campo("titulo", "Título", obrigatorio=True, max_chars=100),
+    ui_crud.Campo(
+        "id_categoria", "Categoria", tipo="opcoes", obrigatorio=True,
+        opcoes=opcoes_categorias,
+    ),
+    ui_crud.Campo("descricao", "Descrição", tipo="area", max_chars=65535),
+    ui_crud.Campo("marca", "Marca", max_chars=50),
+    ui_crud.Campo("cor", "Cor", max_chars=30),
+]
+
+campos_encontro_criar = dados_objeto + [
+    ui_crud.Campo("titulo_secao", "Dados da entrega", tipo="titulo"),
+    ui_crud.Campo(
+        "id_posto", "Posto de coleta", tipo="opcoes", obrigatorio=True,
+        opcoes=opcoes_postos,
+    ),
+    ui_crud.Campo(
+        "id_funcionario_recebeu", "Funcionário que recebeu", tipo="opcoes",
+        obrigatorio=True, opcoes=opcoes_funcionarios,
+    ),
+    ui_crud.Campo("local_exato_encontrado", "Local exato onde foi encontrado", max_chars=150),
+    ui_crud.Campo(
+        "anonimo", "Entrega anônima (não registrar quem encontrou)",
+        tipo="booleano", valor_fixo=True,
+    ),
+    ui_crud.Campo(
+        "id_usuario_encontrou", "Quem encontrou", tipo="opcoes",
+        opcoes=opcoes_usuarios, permitir_vazio=True,
+        limpar_quando=("anonimo", True),
+        ajuda="Ignorado quando a entrega é anônima.",
+    ),
+    ui_crud.Campo(
+        "status", "Status", tipo="fixo", oculto=True, valor_fixo="Encontrado"
+    ),
+]
+
+campos_encontro_editar = [
+    ui_crud.Campo(
+        "anonimo", "Entrega anônima (não registrar quem encontrou)", tipo="booleano"
+    ),
+    ui_crud.Campo(
+        "id_usuario_encontrou", "Quem encontrou", tipo="opcoes",
+        opcoes=opcoes_usuarios, permitir_vazio=True,
+        limpar_quando=("anonimo", True),
+        ajuda="Ignorado quando a entrega é anônima.",
+    ),
+    ui_crud.Campo(
+        "id_posto", "Posto de coleta", tipo="opcoes", obrigatorio=True,
+        opcoes=opcoes_postos,
+    ),
+    ui_crud.Campo(
+        "id_funcionario_recebeu", "Funcionário que recebeu", tipo="opcoes",
+        obrigatorio=True, opcoes=opcoes_funcionarios,
+    ),
+    ui_crud.Campo("local_exato_encontrado", "Local exato onde foi encontrado", max_chars=150),
+    ui_crud.Campo(
+        "status", "Status", tipo="opcoes", obrigatorio=True,
+        opcoes=list(ui.STATUS_OBJETO),
+    ),
+]
+
+campos_perda_criar = dados_objeto + [
+    ui_crud.Campo("titulo_secao", "Dados da perda", tipo="titulo"),
+    ui_crud.Campo(
+        "id_usuario", "Usuário que perdeu", tipo="opcoes", obrigatorio=True,
+        opcoes=opcoes_usuarios,
+    ),
+    ui_crud.Campo(
+        "id_local", "Local da perda", tipo="opcoes", obrigatorio=True,
+        opcoes=opcoes_locais,
+    ),
+    ui_crud.Campo("data_perda", "Data da perda", tipo="data", valor_fixo=date.today()),
+    ui_crud.Campo("observacao", "Observações", tipo="area", max_chars=65535),
+    ui_crud.Campo(
+        "status", "Status", tipo="fixo", oculto=True, valor_fixo="Registrado"
+    ),
+]
+
+campos_perda_editar = [
+    ui_crud.Campo(
+        "id_usuario", "Usuário que perdeu", tipo="opcoes", obrigatorio=True,
+        opcoes=opcoes_usuarios,
+    ),
+    ui_crud.Campo(
+        "id_local", "Local da perda", tipo="opcoes", obrigatorio=True,
+        opcoes=opcoes_locais,
+    ),
+    ui_crud.Campo("data_perda", "Data da perda", tipo="data"),
+    ui_crud.Campo("observacao", "Observações", tipo="area", max_chars=65535),
+    ui_crud.Campo(
+        "status", "Status", tipo="opcoes", obrigatorio=True,
+        opcoes=list(ui.STATUS_OBJETO),
+    ),
+]
+
 ui.cabecalho(TITULO, DESCRICAO)
 
 aba_encontro, aba_perda, aba_consulta = st.tabs(
-    ["Objeto encontrado", "Objeto perdido", "Consultar registros"]
+    ["Encontros", "Perdas", "Consultar registros"]
 )
 
 with aba_encontro:
-    with ui.cartao("registro_encontro"):
-        st.subheader("Registrar encontro", anchor=False)
-        st.caption(
-            "A entrega anônima é permitida: nesse caso, nenhum usuário é associado "
-            "a quem encontrou o objeto."
+    ui_crud.crud(
+        ui_crud.ConfigCRUD(
+            chave="encontros",
+            titulo="Objetos encontrados",
+            descricao=(
+                "O cadastro cria o objeto e o registro de encontro. A entrega "
+                "anônima é permitida."
+            ),
+            colunas=["Objeto", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
+            campos_criar=campos_encontro_criar,
+            campos_editar=campos_encontro_editar,
+            servico=encontro_service,
+            criar=encontro_service.registrar,
+            buscar=buscar_encontro,
+            listar=listar_encontros,
+            filtros=[
+                ui_crud.Filtro("id_posto", "Posto", opcoes_postos),
+                ui_crud.Filtro("status", "Status", list(ui.STATUS_OBJETO)),
+            ],
+            rotulo_registro="encontro",
+            mensagem_vazia="Nenhum encontro cadastrado.",
+            placeholder_busca="Pesquise por objeto, posto, usuário ou status",
+            aviso_exclusao="A exclusão não remove o objeto vinculado.",
         )
-        with st.form("form_registro_encontro"):
-            st.subheader("Dados do objeto", anchor=False)
-            titulo = st.text_input("Título *", key="enc_titulo")
-            id_categoria = ui.campo_id("ID da categoria", "enc_categoria", True)
-            descricao = st.text_area("Descrição", key="enc_descricao")
-            col_marca, col_cor = st.columns(2)
-            with col_marca:
-                marca = st.text_input("Marca", key="enc_marca")
-            with col_cor:
-                cor = st.text_input("Cor", key="enc_cor")
-
-            st.divider()
-            st.subheader("Entrega", anchor=False)
-            id_posto = ui.campo_id("ID do posto de coleta", "enc_posto", True)
-            id_funcionario = ui.campo_id(
-                "ID do funcionário que recebeu", "enc_funcionario", True
-            )
-            local_exato = st.text_input("Local exato onde foi encontrado", key="enc_local")
-            anonimo = st.checkbox(
-                "Entrega anônima (não registrar quem encontrou)",
-                value=True,
-                key="enc_anonimo",
-            )
-            id_encontrou = ""
-            if not anonimo:
-                id_encontrou = ui.campo_id(
-                    "ID de quem encontrou", "enc_usuario_encontrou", True
-                )
-            registrar = st.form_submit_button(
-                "Registrar encontro", type="primary", width="stretch", key="enc_registrar"
-            )
-
-        if registrar:
-            ids = executar(
-                "registrar o encontro",
-                encontro_service.registrar,
-                {
-                    "titulo": titulo,
-                    "id_categoria": id_categoria,
-                    "descricao": descricao,
-                    "marca": marca,
-                    "cor": cor,
-                    "id_posto": id_posto,
-                    "id_funcionario_recebeu": id_funcionario,
-                    "local_exato_encontrado": local_exato,
-                    "anonimo": anonimo,
-                    "id_usuario_encontrou": id_encontrou,
-                },
-            )
-            if ids:
-                st.success(f"Objeto {ids[0]} e registro de encontro {ids[1]} criados.")
+    )
 
 with aba_perda:
-    with ui.cartao("registro_perda"):
-        st.subheader("Registrar perda", anchor=False)
-        with st.form("form_registro_perda"):
-            titulo_perda = st.text_input("Título do objeto *", key="perda_titulo")
-            id_categoria_perda = ui.campo_id("ID da categoria", "perda_categoria", True)
-            descricao_perda = st.text_area("Descrição", key="perda_descricao")
-            col_marca_perda, col_cor_perda = st.columns(2)
-            with col_marca_perda:
-                marca_perda = st.text_input("Marca", key="perda_marca")
-            with col_cor_perda:
-                cor_perda = st.text_input("Cor", key="perda_cor")
-
-            st.divider()
-            id_usuario = ui.campo_id("ID do usuário que perdeu", "perda_usuario", True)
-            col_local, col_data = st.columns(2)
-            with col_local:
-                id_local = ui.campo_id("ID do local", "perda_local", True)
-            with col_data:
-                data_perda = st.date_input("Data da perda *", value=date.today(), key="perda_data")
-            observacao = st.text_area("Observações", key="perda_observacao")
-            registrar_perda = st.form_submit_button(
-                "Registrar perda", type="primary", width="stretch", key="perda_registrar"
-            )
-
-        if registrar_perda:
-            ids = executar(
-                "registrar a perda",
-                perda_service.registrar,
-                {
-                    "titulo": titulo_perda,
-                    "id_categoria": id_categoria_perda,
-                    "descricao": descricao_perda,
-                    "marca": marca_perda,
-                    "cor": cor_perda,
-                    "id_usuario": id_usuario,
-                    "id_local": id_local,
-                    "data_perda": data_perda,
-                    "observacao": observacao,
-                },
-            )
-            if ids:
-                st.success(f"Objeto {ids[0]} e registro de perda {ids[1]} criados.")
+    ui_crud.crud(
+        ui_crud.ConfigCRUD(
+            chave="perdas",
+            titulo="Objetos perdidos",
+            descricao="O cadastro cria o objeto e o registro de perda.",
+            colunas=["Objeto", "Local", "Usuário", "Data da perda", "Status"],
+            campos_criar=campos_perda_criar,
+            campos_editar=campos_perda_editar,
+            servico=perda_service,
+            criar=perda_service.registrar,
+            buscar=buscar_perda,
+            listar=listar_perdas,
+            filtros=[
+                ui_crud.Filtro("id_local", "Local", opcoes_locais),
+                ui_crud.Filtro("status", "Status", list(ui.STATUS_OBJETO)),
+            ],
+            rotulo_registro="perda",
+            mensagem_vazia="Nenhuma perda cadastrada.",
+            placeholder_busca="Pesquise por objeto, local, usuário ou status",
+            aviso_exclusao="A exclusão não remove o objeto vinculado.",
+        )
+    )
 
 with aba_consulta:
     with ui.cartao("filtro_registros"):
-        st.subheader("Filtrar registros", anchor=False)
+        st.subheader("Consultar registros", anchor=False)
         col_termo, col_status, col_periodo = st.columns(3)
         with col_termo:
             termo = st.text_input("Título do objeto", key="reg_filtro_titulo")
@@ -159,312 +342,99 @@ with aba_consulta:
                 "Status do objeto", ["Todos"] + ui.STATUS_OBJETO, key="reg_filtro_status"
             )
         with col_periodo:
-            data_inicial = st.date_input("De", value=None, key="reg_data_inicial")
-        consultar = st.button("Consultar", icon=":material/search:", key="reg_consultar")
+            data_inicial = st.date_input("A partir de", value=None, key="reg_data_inicial")
 
     filtros = {
         "titulo": termo,
         "status": "" if status == "Todos" else status,
         "data_inicial": data_inicial,
     }
+    encontros = executar("consultar os encontros", encontro_service.listar, filtros) or []
+    perdas = executar("consultar as perdas", perda_service.listar, filtros) or []
 
     with ui.cartao("lista_encontros"):
         st.subheader("Encontros", anchor=False)
-        linhas_enc = []
-        if consultar:
-            encontros = executar("consultar os encontros", encontro_service.listar, filtros) or []
-            linhas_enc = [
-                {
-                    "ID": r.id_registro,
-                    "Objeto": f"{o.id_objeto} · {o.titulo}",
-                    "Posto": r.id_posto,
-                    "Quem encontrou": str(r.id_usuario_encontrou or "Anônimo"),
-                    "Recebeu": r.id_funcionario_recebeu,
-                    "Entrega": r.data_hora_entrega,
-                    "Status": r.status,
-                }
-                for r, o in encontros
-            ]
-        if linhas_enc:
-            st.dataframe(linhas_enc, hide_index=True, width="stretch")
+        if encontros:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "ID": registro.id_registro,
+                            "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                            "Posto": registro.id_posto,
+                            "Quem encontrou": str(registro.id_usuario_encontrou or "Anônimo"),
+                            "Recebeu": registro.id_funcionario_recebeu,
+                            "Entrega": registro.data_hora_entrega,
+                            "Status": registro.status,
+                        }
+                        for registro, objeto in encontros
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
         else:
             ui.tabela_vazia(
                 ["ID", "Objeto", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
-                "Nenhum encontro carregado.",
+                "Nenhum encontro encontrado com esses filtros.",
             )
 
     with ui.cartao("lista_perdas"):
         st.subheader("Perdas", anchor=False)
-        linhas_perda = []
-        if consultar:
-            perdas = executar("consultar as perdas", perda_service.listar, filtros) or []
-            linhas_perda = [
-                {
-                    "ID": p.id_perda,
-                    "Objeto": f"{o.id_objeto} · {o.titulo}",
-                    "Local": p.id_local,
-                    "Usuário": p.id_usuario,
-                    "Data da perda": p.data_perda,
-                    "Status": p.status,
-                }
-                for p, o in perdas
-            ]
-        if linhas_perda:
-            st.dataframe(linhas_perda, hide_index=True, width="stretch")
+        if perdas:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "ID": perda.id_perda,
+                            "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                            "Local": perda.id_local,
+                            "Usuário": perda.id_usuario,
+                            "Data da perda": perda.data_perda,
+                            "Status": perda.status,
+                        }
+                        for perda, objeto in perdas
+                    ]
+                ),
+                hide_index=True,
+                width="stretch",
+            )
         else:
             ui.tabela_vazia(
                 ["ID", "Objeto", "Local", "Usuário", "Data da perda", "Status"],
-                "Nenhuma perda carregada.",
+                "Nenhuma perda encontrada com esses filtros.",
             )
 
-
-# ---------------------------------------------------------------------------
-# Edição e exclusão dos registros (padrão: ID -> carregar -> alterar -> salvar)
-# ---------------------------------------------------------------------------
-
-MAPA_ENCONTRO = {
-    "enc_edit_posto": "id_posto",
-    "enc_edit_funcionario": "id_funcionario_recebeu",
-    "enc_edit_usuario": "id_usuario_encontrou",
-    "enc_edit_local": "local_exato_encontrado",
-    "enc_edit_status": "status",
-}
-MAPA_PERDA = {
-    "perda_edit_usuario": "id_usuario",
-    "perda_edit_local": "id_local",
-    "perda_edit_data": "data_perda",
-    "perda_edit_descricao": "descricao",
-    "perda_edit_status": "status",
-}
-
-
-def carregar(chave_sessao, mapa_widgets, funcao, id_registro, rotulo):
-    """Busca o registro e inicializa os widgets do formulário de edição."""
-    try:
-        dados = funcao(id_registro).to_dict()
-        st.session_state[chave_sessao] = dados
-        for chave, campo in mapa_widgets.items():
-            valor = dados.get(campo)
-            if campo == "data_perda" and valor is not None:
-                st.session_state[chave] = (
-                    valor.date() if hasattr(valor, "date") else valor
-                )
-            else:
-                st.session_state[chave] = "" if valor is None else str(valor)
-        if chave_sessao == "encontro_em_edicao":
-            st.session_state["enc_edit_anonimo"] = (
-                dados.get("id_usuario_encontrou") is None
-            )
-        st.info(f"{rotulo}: dados carregados. Altere os campos e salve.")
-    except ValueError as erro:
-        st.warning(str(erro))
-    except Exception as erro:
-        st.error(f"Não foi possível carregar o {rotulo}: {mensagem_erro_banco(erro)}")
-
-
-with st.expander("Editar ou excluir encontro", expanded=False):
-    with ui.cartao("edicao_encontro"):
-        st.subheader("Editar encontro", anchor=False)
-        id_edicao = ui.campo_id("ID do encontro", "enc_edit_id", True)
-        if st.button("Carregar dados", key="enc_edit_carregar"):
-            carregar(
-                "encontro_em_edicao",
-                MAPA_ENCONTRO,
-                encontro_service.buscar,
-                id_edicao,
-                "Encontro",
-            )
-
-        encontro_atual = st.session_state.get("encontro_em_edicao", {})
-        anonimo_atual = encontro_atual.get("id_usuario_encontrou") is None
-
-        with st.form("form_edicao_encontro"):
-            anonimo_edicao = st.checkbox(
-                "Entrega anônima (não registrar quem encontrou)",
-                value=anonimo_atual,
-                key="enc_edit_anonimo",
-            )
-            col_posto, col_func = st.columns(2)
-            with col_posto:
-                posto_edicao = ui.campo_id(
-                    "ID do posto de coleta",
-                    "enc_edit_posto",
-                    True,
-                    valor=encontro_atual.get("id_posto"),
-                )
-            with col_func:
-                func_edicao = ui.campo_id(
-                    "ID do funcionário que recebeu",
-                    "enc_edit_funcionario",
-                    True,
-                    valor=encontro_atual.get("id_funcionario_recebeu"),
-                )
-            id_encontrou_edicao = ui.campo_id(
-                "ID de quem encontrou",
-                "enc_edit_usuario",
-                obrigatorio=not anonimo_edicao,
-                valor=encontro_atual.get("id_usuario_encontrou"),
-            )
-            local_edicao = st.text_input(
-                "Local exato onde foi encontrado",
-                value=encontro_atual.get("local_exato_encontrado") or "",
-                key="enc_edit_local",
-            )
-            status_edicao = st.selectbox(
-                "Status do objeto",
-                ui.STATUS_OBJETO,
-                index=(
-                    ui.STATUS_OBJETO.index(encontro_atual["status"])
-                    if encontro_atual.get("status") in ui.STATUS_OBJETO
-                    else 0
+    with ui.cartao("historico_registros"):
+        st.subheader("Histórico de status", anchor=False)
+        id_registro = ui_crud.seletor(
+            "Encontro", opcoes_encontros, "reg_historico_encontro"
+        )
+        if id_registro is None:
+            st.caption("Selecione um encontro para consultar o histórico.")
+            historico = []
+        else:
+            historico = executar(
+                "consultar o histórico", encontro_service.listar_historico, id_registro
+            ) or []
+        if historico:
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "De": item.status_anterior,
+                            "Para": item.status_novo,
+                            "Funcionário": str(item.id_funcionario or "-"),
+                            "Data": item.data_alteracao,
+                        }
+                        for item in historico
+                    ]
                 ),
-                key="enc_edit_status",
-            )
-            salvar_edicao = st.form_submit_button(
-                "Salvar alterações", type="primary", width="stretch", key="enc_edit_salvar"
-            )
-
-        if salvar_edicao:
-            ok = executar(
-                "atualizar o encontro",
-                encontro_service.atualizar,
-                id_edicao,
-                {
-                    "anonimo": anonimo_edicao,
-                    "id_usuario_encontrou": id_encontrou_edicao,
-                    "id_posto": posto_edicao,
-                    "id_funcionario_recebeu": func_edicao,
-                    "local_exato_encontrado": local_edicao,
-                    "status": status_edicao,
-                },
-            )
-            if ok:
-                st.success(f"Encontro {id_edicao} atualizado.")
-                st.session_state.pop("encontro_em_edicao", None)
-
-    with ui.cartao("exclusao_encontro"):
-        st.subheader("Excluir encontro", anchor=False)
-        st.caption("Confira os dados antes de excluir. A exclusão não remove o objeto.")
-        id_exclusao = ui.campo_id("ID do encontro", "enc_excluir_id", True)
-        if st.button("Ver dados", icon=":material/visibility:", key="enc_ver_excluir"):
-            try:
-                registro = encontro_service.buscar(id_exclusao)
-                st.session_state["encontro_para_excluir"] = registro.to_dict()
-            except ValueError as erro:
-                st.warning(str(erro))
-            except Exception as erro:
-                st.error(f"Não foi possível carregar o encontro: {mensagem_erro_banco(erro)}")
-
-        alvo = st.session_state.get("encontro_para_excluir", {})
-        if alvo:
-            st.info(
-                f"ID {alvo['id_registro']} · Objeto {alvo['id_objeto']} · "
-                f"Posto {alvo['id_posto']} · Status {alvo['status']}"
-            )
-            if ui.confirmar_exclusao("encontro", "Excluir encontro"):
-                if executar(
-                    "excluir o encontro", encontro_service.excluir, alvo["id_registro"]
-                ):
-                    st.success(f"Encontro {alvo['id_registro']} excluído.")
-                    st.session_state.pop("encontro_para_excluir", None)
-
-
-with st.expander("Editar ou excluir perda", expanded=False):
-    with ui.cartao("edicao_perda"):
-        st.subheader("Editar perda", anchor=False)
-        id_edicao_perda = ui.campo_id("ID da perda", "perda_edit_id", True)
-        if st.button("Carregar dados", key="perda_edit_carregar"):
-            carregar(
-                "perda_em_edicao",
-                MAPA_PERDA,
-                perda_service.buscar,
-                id_edicao_perda,
-                "Perda",
-            )
-
-        perda_atual = st.session_state.get("perda_em_edicao", {})
-        with st.form("form_edicao_perda"):
-            col_usuario, col_local = st.columns(2)
-            with col_usuario:
-                usuario_edicao = ui.campo_id(
-                    "ID do usuário que perdeu",
-                    "perda_edit_usuario",
-                    True,
-                    valor=perda_atual.get("id_usuario"),
-                )
-            with col_local:
-                local_edicao_perda = ui.campo_id(
-                    "ID do local",
-                    "perda_edit_local",
-                    True,
-                    valor=perda_atual.get("id_local"),
-                )
-            data_edicao = st.date_input(
-                "Data da perda",
-                value=perda_atual.get("data_perda"),
-                key="perda_edit_data",
-            )
-            descricao_edicao = st.text_area(
-                "Observações",
-                value=perda_atual.get("descricao") or "",
-                key="perda_edit_descricao",
-            )
-            status_edicao_perda = st.selectbox(
-                "Status do objeto",
-                ui.STATUS_OBJETO,
-                index=(
-                    ui.STATUS_OBJETO.index(perda_atual["status"])
-                    if perda_atual.get("status") in ui.STATUS_OBJETO
-                    else 0
-                ),
-                key="perda_edit_status",
-            )
-            salvar_perda = st.form_submit_button(
-                "Salvar alterações",
-                type="primary",
+                hide_index=True,
                 width="stretch",
-                key="perda_edit_salvar",
             )
-
-        if salvar_perda:
-            ok = executar(
-                "atualizar a perda",
-                perda_service.atualizar,
-                id_edicao_perda,
-                {
-                    "id_usuario": usuario_edicao,
-                    "id_local": local_edicao_perda,
-                    "data_perda": data_edicao,
-                    "observacao": descricao_edicao,
-                    "status": status_edicao_perda,
-                },
+        else:
+            ui.tabela_vazia(
+                ["De", "Para", "Funcionário", "Data"],
+                "Nenhuma alteração de status para este encontro.",
             )
-            if ok:
-                st.success(f"Perda {id_edicao_perda} atualizada.")
-                st.session_state.pop("perda_em_edicao", None)
-
-    with ui.cartao("exclusao_perda"):
-        st.subheader("Excluir perda", anchor=False)
-        st.caption("Confira os dados antes de excluir. A exclusão não remove o objeto.")
-        id_exclusao_perda = ui.campo_id("ID da perda", "perda_excluir_id", True)
-        if st.button("Ver dados", icon=":material/visibility:", key="perda_ver_excluir"):
-            try:
-                registro = perda_service.buscar(id_exclusao_perda)
-                st.session_state["perda_para_excluir"] = registro.to_dict()
-            except ValueError as erro:
-                st.warning(str(erro))
-            except Exception as erro:
-                st.error(f"Não foi possível carregar a perda: {mensagem_erro_banco(erro)}")
-
-        alvo_perda = st.session_state.get("perda_para_excluir", {})
-        if alvo_perda:
-            st.info(
-                f"ID {alvo_perda['id_perda']} · Objeto {alvo_perda['id_objeto']} · "
-                f"Usuário {alvo_perda['id_usuario']} · Status {alvo_perda['status']}"
-            )
-            if ui.confirmar_exclusao("perda", "Excluir perda"):
-                if executar(
-                    "excluir a perda", perda_service.excluir, alvo_perda["id_perda"]
-                ):
-                    st.success(f"Perda {alvo_perda['id_perda']} excluída.")
-                    st.session_state.pop("perda_para_excluir", None)

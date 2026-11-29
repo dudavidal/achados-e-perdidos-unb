@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- SIPA-UnB - populacao inicial do banco de dados
 -- Execute depois de sql/01_schema.sql, com as tabelas vazias.
 -- Todas as pessoas e documentos abaixo sao ficticios.
