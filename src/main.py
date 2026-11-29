@@ -68,7 +68,7 @@ def marca() -> None:
                     width=150,
                     alt="Logotipo horizontal da Universidade de Brasília",
                 )
-            st.caption("SIPA-UnB · Achados e Perdidos")
+            st.caption("· Achados e Perdidos")
             st.caption("Interface para a demonstração do banco de dados.")
 
 

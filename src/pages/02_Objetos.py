@@ -205,7 +205,13 @@ with aba_fotos:
                 st.success(f"Foto salva no banco com o ID {id_anexo}.")
 
         st.subheader("Fotos cadastradas", anchor=False)
-        fotos = executar("consultar as fotos", objeto_service.listar_fotos, id_objeto_foto)
+        fotos = []
+        if str(id_objeto_foto or "").strip():
+            fotos = executar(
+                "consultar as fotos", objeto_service.listar_fotos, id_objeto_foto
+            ) or []
+        else:
+            st.caption("Informe o ID do objeto para listar as fotos cadastradas.")
         if fotos:
             linhas_fotos = [
                 {"ID": f.id_anexo, "Arquivo": f.nome_arquivo, "Tipo": f.tipo_arquivo}

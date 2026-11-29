@@ -21,7 +21,15 @@ Se o ambiente virtual já estiver ativo, pode pular os dois primeiros comandos. 
 
 ## Banco de dados
 
-Crie o banco no MySQL e rode o script `sql/01_schema.sql`. O nome padrão usado pelo app é `achados_e_perdidos`.
+Crie o banco no MySQL e aplique os scripts nesta ordem:
+
+```bash
+sql/01_schema.sql
+sql/05_dados.sql
+python sql/06_inserir_anexos.py
+```
+
+O nome padrão usado pelo app é `achados_e_perdidos`. Os arquivos `sql/02_views.sql`, `sql/03_procedures.sql` e `sql/04_triggers.sql` estão reservados aos objetos do banco; se o grupo criá-los, aplique-os depois.
 
 Configure a conexão copiando `.env.example` para `.env` e preenchendo sua senha. O projeto carrega `.env` automaticamente (`python-dotenv`); depois disso, você pode abrir o Streamlit normalmente:
 
@@ -44,13 +52,15 @@ Os mesmos nomes estão em `.env.example`. O arquivo `.env` real é ignorado pelo
 ## Onde está cada coisa
 
 - `src/main.py` — abre o app e monta o menu.
-- `src/pages/` — telas de usuários, objetos, registros, reivindicações, cadastros auxiliares e consultas.
-- `src/models/`, `src/services/`, `src/repositories/` e `src/database/` — camada de dados.
-- `sql/` — schema, views, procedures, triggers e dados do banco.
+- `src/pages/` — telas de usuários, objetos, registros, reivindicações, cadastros auxiliares e consultas, já conectadas ao MySQL.
+- `src/models/`, `src/services/`, `src/repositories/` e `src/database/` — camada de dados (tela → serviço → repositório → SQL).
+- `sql/` — schema, dados de teste, imagens e arquivos reservados a views/procedures/triggers.
 
-O CRUD de **Usuário** está implementado e serve de modelo para as outras entidades. Os demais formulários seguem apenas visuais por enquanto.
+O CRUD está implementado para usuários, funcionários, objetos, registros, reivindicações, devoluções e cadastros auxiliares. `Atendimento` é gravado pela análise e `HistoricoStatus` é consultado; a escrita automática do histórico depende do trigger do grupo.
 
 ## Uso de IA
+
+A preencher pelo grupo.
 
 
 ## Equipe

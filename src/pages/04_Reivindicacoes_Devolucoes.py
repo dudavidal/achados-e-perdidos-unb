@@ -169,25 +169,33 @@ with aba_devolver:
             icon=":material/search:",
             key="dev_listar_anexos",
         ):
-            anexos = executar(
-                "listar os comprovantes",
-                anexo_service.listar,
-                "",
-                id_devolucao_anexo,
-                "",
-            )
-            if anexos is not None:
-                st.session_state["dev_anexos"] = [
-                    {
-                        "ID": a.id_anexo,
-                        "Arquivo": a.nome_arquivo,
-                        "Tipo": a.tipo_arquivo,
-                        "Bytes": len(a.arquivo),
-                    }
-                    for a in anexos
-                ]
+            if not str(id_devolucao_anexo or "").strip():
+                st.session_state["dev_anexos"] = []
+                st.warning("Informe o ID da devolução para listar os comprovantes.")
+            else:
+                anexos = executar(
+                    "listar os comprovantes",
+                    anexo_service.listar,
+                    "",
+                    id_devolucao_anexo,
+                    "",
+                )
+                if anexos is not None:
+                    st.session_state["dev_anexos"] = [
+                        {
+                            "ID": a.id_anexo,
+                            "Arquivo": a.nome_arquivo,
+                            "Tipo": a.tipo_arquivo,
+                            "Bytes": len(a.arquivo),
+                        }
+                        for a in anexos
+                    ]
 
-        anexos_dev = st.session_state.get("dev_anexos", [])
+        anexos_dev = (
+            st.session_state.get("dev_anexos", [])
+            if str(id_devolucao_anexo or "").strip()
+            else []
+        )
         if anexos_dev:
             st.dataframe(pd.DataFrame(anexos_dev), hide_index=True, width="stretch")
         else:
