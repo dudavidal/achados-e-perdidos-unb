@@ -263,7 +263,7 @@ campos_encontro_editar = [
     ui_crud.Campo("local_exato_encontrado", "Local exato onde foi encontrado", max_chars=150),
     ui_crud.Campo(
         "status", "Status", tipo="opcoes", obrigatorio=True,
-        opcoes=list(ui.STATUS_PERDA),
+        opcoes=list(ui.STATUS_ENCONTRO),
     ),
 ]
 
@@ -281,7 +281,7 @@ campos_perda_criar = dados_objeto + [
     ui_crud.Campo("data_perda", "Data da perda", tipo="data", valor_fixo=date.today()),
     ui_crud.Campo("observacao", "Observações", tipo="area", max_chars=65535),
     ui_crud.Campo(
-        "status", "Status", tipo="fixo", oculto=True, valor_fixo="Registrado"
+        "status", "Status", tipo="fixo", oculto=True, valor_fixo="Ativo"
     ),
 ]
 

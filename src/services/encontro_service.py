@@ -34,6 +34,7 @@ def registrar(dados):
     if not dados.get("anonimo"):
         id_encontrou = validar_id(dados.get("id_usuario_encontrou"), "ID de quem encontrou")
     registro = RegistroEncontro(
+        status="Encontrado",
         id_usuario_encontrou=id_encontrou,
         id_posto=validar_id(dados.get("id_posto"), "ID do posto de coleta"),
         id_funcionario_recebeu=validar_id(

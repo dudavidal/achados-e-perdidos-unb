@@ -136,7 +136,9 @@ def inserir(reivindicacao: Reivindicacao) -> int:
             cursor.close()
 
 
-def atualizar(reivindicacao: Reivindicacao) -> bool:
+def atualizar(
+    reivindicacao: Reivindicacao, conn: Any | None = None
+) -> bool:
     """Atualiza uma reivindicação; não altera data_solicitacao."""
     sql = (
         "UPDATE Reivindicacao SET id_registro = %s, "
@@ -153,8 +155,8 @@ def atualizar(reivindicacao: Reivindicacao) -> bool:
         reivindicacao.id_reivindicacao,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return cursor.rowcount > 0

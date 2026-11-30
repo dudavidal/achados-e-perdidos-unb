@@ -25,7 +25,7 @@ class RegistroEncontro:
     id_funcionario_recebeu: int | None = None
     data_hora_entrega: datetime | None = None
     local_exato_encontrado: str | None = None
-    status: str = "Registrado"
+    status: str = ""
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> "RegistroEncontro":
@@ -38,7 +38,7 @@ class RegistroEncontro:
             id_funcionario_recebeu=row.get("id_funcionario_recebeu"),
             data_hora_entrega=row.get("data_hora_entrega"),
             local_exato_encontrado=row.get("local_exato_encontrado") or None,
-            status=row.get("status") or "Registrado",
+            status=row.get("status") or "",
         )
 
     def to_dict(self) -> dict[str, Any]:

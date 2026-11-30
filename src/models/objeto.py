@@ -24,7 +24,7 @@ class Objeto:
     descricao: str | None = None
     marca: str | None = None
     cor: str | None = None
-    status: str = "Registrado"
+    status: str = ""
     data_cadastro: datetime | None = None
 
     @classmethod
@@ -37,7 +37,7 @@ class Objeto:
             descricao=row.get("descricao") or None,
             marca=row.get("marca") or None,
             cor=row.get("cor") or None,
-            status=row.get("status") or "Registrado",
+            status=row.get("status") or "",
             data_cadastro=row.get("data_cadastro"),
         )
 

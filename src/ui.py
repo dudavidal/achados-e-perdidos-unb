@@ -16,16 +16,10 @@ from models.usuario import TIPOS_USUARIO
 CSS_PATH = Path(__file__).resolve().parent / "assets" / "style.css"
 
 # Valores de domínio usados apenas para montar seletores. Não são registros.
-STATUS_OBJETO = [
-    "Registrado",
-    "Encontrado",
-    "Ativo",
-    "Em devolução",
-    "Devolvido",
-]
+STATUS_ENCONTRO = ["Encontrado", "Em devolução", "Devolvido"]
+STATUS_PERDA = ["Ativo", "Solucionado"]
+STATUS_OBJETO = STATUS_ENCONTRO + STATUS_PERDA
 STATUS_ANALISE = ["Pendente", "Aprovada", "Recusada"]
-# RegistroPerda também pode ser marcado como Solucionado após a devolução.
-STATUS_PERDA = STATUS_OBJETO + ["Solucionado"]
 
 
 def aplicar_estilo() -> None:
