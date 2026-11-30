@@ -83,31 +83,6 @@ def inserir(anexo: Anexo, conn: Any | None = None) -> int:
             cursor.close()
 
 
-def atualizar(anexo: Anexo) -> bool:
-    """Atualiza um anexo, inclusive o conteúdo do arquivo."""
-    sql = (
-        "UPDATE Anexo SET id_objeto = %s, id_devolucao = %s, "
-        "nome_arquivo = %s, tipo_arquivo = %s, arquivo = %s "
-        "WHERE id_anexo = %s"
-    )
-    valores = (
-        anexo.id_objeto,
-        anexo.id_devolucao,
-        anexo.nome_arquivo,
-        anexo.tipo_arquivo,
-        anexo.arquivo,
-        anexo.id_anexo,
-    )
-
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
-        try:
-            cursor.execute(sql, valores)
-            return cursor.rowcount > 0
-        finally:
-            cursor.close()
-
-
 def excluir(id_anexo: int, conn: Any | None = None) -> bool:
     """Exclui um anexo."""
     sql = "DELETE FROM Anexo WHERE id_anexo = %s"

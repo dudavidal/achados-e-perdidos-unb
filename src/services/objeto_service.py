@@ -80,10 +80,6 @@ def buscar(id_objeto):
     return exigir(repositorio.buscar_por_id(id_validado), NAO_ENCONTRADO)
 
 
-def criar(dados):
-    return repositorio.inserir(montar_objeto(dados))
-
-
 def atualizar(id_objeto, dados):
     id_validado = validar_id(id_objeto, "ID do objeto")
     objeto = montar_objeto(dados, id_validado)

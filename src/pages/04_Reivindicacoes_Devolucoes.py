@@ -137,21 +137,6 @@ def opcoes_perdas():
     return opcoes
 
 
-def opcoes_reivindicacoes(status=None):
-    return [
-        (
-            reivindicacao.id_reivindicacao,
-            (
-                f"Reivindicação {reivindicacao.id_reivindicacao} · "
-                f"{reivindicacao.status_analise} · "
-                f"{reivindicacao.descricao_comprovacao[:40]}"
-            ),
-        )
-        for reivindicacao in reivindicacao_service.listar(status or "")
-        if status is None or reivindicacao.status_analise == status
-    ]
-
-
 def opcoes_pendentes():
     return [
         (

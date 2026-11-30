@@ -91,7 +91,7 @@ def registrar(dados):
     Só aceita reivindicação 'Aprovada', sem devolução anterior e com objeto
     ainda não devolvido. As linhas de reivindicação/encontro/objeto são
     bloqueadas com FOR UPDATE e todas as validações são repetidas na transação:
-    se uma FK, um trigger ou uma atualização falhar, nada fica gravado.
+    se uma FK ou uma atualização falhar, nada fica gravado.
     Devolve o id da devolução.
     """
     id_reivindicacao = validar_id(
@@ -117,8 +117,8 @@ def registrar(dados):
             conn=conn,
         )
 
-        # O UPDATE do encontro dispara o trigger de HistoricoStatus no banco;
-        # a aplicação não escreve nessa tabela, evitando duplicidade.
+        # A aplicação não grava em HistoricoStatus; a escrita automática fica
+        # a cargo do trigger reservado ao integrante responsável.
         encontro.status = DEVOLVIDO
         encontro_repository.atualizar(encontro, conn=conn)
         objeto.status = DEVOLVIDO

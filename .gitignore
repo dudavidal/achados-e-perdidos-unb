@@ -13,3 +13,6 @@ __pycache__/
 
 # Cache de testes
 .pytest_cache/
+
+# Dumps locais
+backups/
