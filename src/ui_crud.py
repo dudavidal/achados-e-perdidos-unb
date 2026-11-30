@@ -272,14 +272,16 @@ def _renderizar_campo(campo: Campo, atual: dict[str, Any] | None, prefixo: str) 
             else:
                 st.warning(f"Nenhuma opção disponível para {campo.rotulo.lower()}.")
                 return
-        if valor not in opcoes:
-            valor = None if campo.permitir_vazio else opcoes[0]
-            st.session_state[chave] = valor
-        indice = opcoes.index(valor)
+        if chave not in st.session_state:
+            st.session_state[chave] = (
+                valor if valor in opcoes else (None if campo.permitir_vazio else opcoes[0])
+            )
+        elif st.session_state[chave] not in opcoes:
+            st.session_state[chave] = None if campo.permitir_vazio else opcoes[0]
         st.selectbox(
             rotulo,
             opcoes,
-            index=indice,
+            index=opcoes.index(st.session_state[chave]),
             format_func=lambda item: (
                 "— Nenhum —" if item is None else rotulos.get(item, str(item))
             ),
