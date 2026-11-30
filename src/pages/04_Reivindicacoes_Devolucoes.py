@@ -380,7 +380,8 @@ with aba_analise:
         st.subheader("Analisar reivindicação", anchor=False)
         st.caption(
             "Somente solicitações Pendentes podem ser analisadas. A ação grava o "
-            "Atendimento e altera o status da reivindicação."
+            "Atendimento e altera o status da reivindicação; a aprovação coloca "
+            "o objeto em 'Em devolução'."
         )
         id_analise = ui_crud.seletor(
             "Reivindicação pendente",

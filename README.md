@@ -262,10 +262,6 @@ streamlit run src/main.py
 
 O CRUD está implementado para usuários, funcionários, objetos, registros, reivindicações, devoluções e cadastros auxiliares. As telas mostram nomes e descrições nos seletores; as chaves primárias ficam apenas no estado interno. `Atendimento` é gravado pela análise e `HistoricoStatus` é consultado; a escrita automática do histórico depende do trigger do grupo.
 
-## Uso de IA
-
-A preencher pelo grupo.
-
 ## Equipe
 
 Maria Eduarda Vidal Macedo de Brito · Pablo Rafael Nunes Oliveria · Renan de Almeida Freire
