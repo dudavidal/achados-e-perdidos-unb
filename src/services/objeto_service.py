@@ -2,7 +2,12 @@
 
 from models.anexo import Anexo
 from models.objeto import Objeto
-from repositories import anexo_repository, objeto_repository as repositorio
+from repositories import (
+    anexo_repository,
+    encontro_repository,
+    objeto_repository as repositorio,
+    perda_repository,
+)
 from services.comum import exigir, obrigatorio, opcional, salvar_alteracao, texto, validar_id
 
 NAO_ENCONTRADO = "Nenhum objeto encontrado com esse ID."
@@ -20,6 +25,28 @@ def montar_objeto(dados, id_objeto=None):
         cor=opcional(texto(dados, "cor"), "Cor", 30),
         status=obrigatorio(texto(dados, "status"), "Status", 30),
     )
+
+
+def preparar_objeto(objeto, conn=None):
+    """Evita duplicatas: reaproveita um objeto igual que ainda não tem registro.
+
+    Se o objeto já estiver vinculado a um encontro ou perda, ele não pode ser
+    reaproveitado (a FK é UNIQUE) e o chamador deve editar o registro existente.
+    Devolve ``(objeto, reaproveitado)``.
+    """
+    existente = repositorio.buscar_duplicado(objeto, conn=conn)
+    if existente is None:
+        return objeto, False
+    if (
+        encontro_repository.listar(id_objeto=existente.id_objeto)
+        or perda_repository.listar(id_objeto=existente.id_objeto)
+    ):
+        raise ValueError(
+            "Já existe um objeto com esses dados vinculado a um registro. "
+            "Edite o registro existente em vez de cadastrá-lo novamente."
+        )
+    objeto.id_objeto = existente.id_objeto
+    return objeto, True
 
 
 def montar_anexo(arquivo, id_objeto=None, id_devolucao=None):
@@ -43,6 +70,7 @@ def listar(filtros):
     return repositorio.listar(
         id_categoria=validar_id(id_categoria, "ID da categoria") if id_categoria else None,
         titulo=texto(filtros, "titulo"),
+        descricao=texto(filtros, "descricao"),
         status=texto(filtros, "status"),
     )
 

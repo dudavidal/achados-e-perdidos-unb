@@ -6,6 +6,7 @@ não há SQL nem regras de negócio neste módulo.
 """
 
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import streamlit as st
@@ -23,6 +24,8 @@ STATUS_OBJETO = [
     "Devolvido",
 ]
 STATUS_ANALISE = ["Pendente", "Aprovada", "Recusada"]
+# RegistroPerda também pode ser marcado como Solucionado após a devolução.
+STATUS_PERDA = STATUS_OBJETO + ["Solucionado"]
 
 
 def aplicar_estilo() -> None:
@@ -45,6 +48,38 @@ def tabela_vazia(colunas: list[str], mensagem: str) -> None:
     """Mostra o cabeçalho da tabela e um estado vazio, sem dados simulados."""
     st.dataframe(pd.DataFrame(columns=colunas), hide_index=True, width="stretch")
     st.caption(mensagem)
+
+
+def previa_descricao(valor: Any | None, limite: int = 80) -> str:
+    """Texto curto para tabelas; vazio vira travessão e corte ganha reticências."""
+    texto = str(valor or "").strip()
+    if not texto:
+        return "—"
+    if len(texto) <= limite:
+        return texto
+    return texto[: max(limite - 3, 0)].rstrip() + "..."
+
+
+def detalhes_objeto(objeto, fotos=None, chave: str = "detalhes_objeto") -> None:
+    """Expander com as informações completas do objeto e, se houver, as fotos."""
+    with st.expander("Detalhes do objeto", key=chave):
+        st.table(
+            {
+                "Título": str(objeto.titulo or "—"),
+                "Descrição": str(objeto.descricao or "Sem descrição cadastrada."),
+                "Categoria": str(getattr(objeto, "id_categoria", None) or "—"),
+                "Marca": str(objeto.marca or "—"),
+                "Cor": str(objeto.cor or "—"),
+                "Status": str(objeto.status or "—"),
+            },
+            border="horizontal",
+            width="content",
+            alt="Informações completas do objeto selecionado",
+        )
+        if fotos:
+            st.caption("Fotos cadastradas")
+            for foto in fotos:
+                visualizar_anexo(foto, key_prefix=f"{chave}_{objeto.id_objeto}")
 
 
 def visualizar_anexo(anexo, key_prefix: str = "anexo") -> None:

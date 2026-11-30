@@ -1,7 +1,14 @@
 """Regras do registro de objeto perdido (cria Objeto + RegistroPerda)."""
 
+from database import conexao
 from models.registro_perda import RegistroPerda
-from repositories import objeto_repository, perda_repository as repositorio
+from repositories import (
+    anexo_repository,
+    objeto_repository,
+    perda_repository as repositorio,
+)
+from services import objeto_service
+from services import exclusao_registro_service
 from services.comum import (
     a_partir_de,
     exigir,
@@ -11,17 +18,17 @@ from services.comum import (
     texto,
     validar_id,
 )
-from services.objeto_service import montar_objeto
 
 NAO_ENCONTRADO = "Nenhum registro de perda encontrado com esse ID."
 
 
 def registrar(dados):
-    """Valida tudo e cria o Objeto e depois o RegistroPerda (mesmo esquema do encontro).
+    """Cria Objeto + RegistroPerda (+ foto opcional) numa única transação.
 
-    Devolve (id_objeto, id_perda).
+    O id gerado para o Objeto vira a FK do registro. Qualquer falha reverte
+    tudo, sem objeto órfão. Devolve (id_objeto, id_perda).
     """
-    objeto = montar_objeto({**dados, "status": "Registrado"})
+    objeto = objeto_service.montar_objeto({**dados, "status": "Registrado"})
     if not dados.get("data_perda"):
         raise ValueError("Informe a data da perda.")
     perda = RegistroPerda(
@@ -30,14 +37,25 @@ def registrar(dados):
         data_perda=dados.get("data_perda"),
         descricao=opcional(texto(dados, "observacao"), "Observações", 65535),
     )
+    anexo = (
+        objeto_service.montar_anexo(dados.get("foto"))
+        if dados.get("foto") is not None
+        else None
+    )
 
-    perda.id_objeto = objeto_repository.inserir(objeto)
-    try:
-        return perda.id_objeto, repositorio.inserir(perda)
-    except Exception:
-        # Se a perda falhar (ex.: local inexistente), apaga o objeto recém-criado.
-        objeto_repository.excluir(perda.id_objeto)
-        raise
+    with conexao.transacao() as conn:
+        objeto, reaproveitado = objeto_service.preparar_objeto(objeto, conn=conn)
+        if reaproveitado:
+            objeto_repository.atualizar(objeto, conn=conn)
+            id_objeto = objeto.id_objeto
+        else:
+            id_objeto = objeto_repository.inserir(objeto, conn=conn)
+        perda.id_objeto = id_objeto
+        id_perda = repositorio.inserir(perda, conn=conn)
+        if anexo is not None:
+            anexo.id_objeto = id_objeto
+            anexo_repository.inserir(anexo, conn=conn)
+    return id_objeto, id_perda
 
 
 def listar(filtros):
@@ -48,7 +66,9 @@ def listar(filtros):
     objetos = {
         objeto.id_objeto: objeto
         for objeto in objeto_repository.listar(
-            titulo=texto(filtros, "titulo"), status=texto(filtros, "status")
+            titulo=texto(filtros, "titulo"),
+            descricao=texto(filtros, "descricao"),
+            status=texto(filtros, "status"),
         )
     }
     return [
@@ -85,6 +105,5 @@ def atualizar(id_perda, dados):
 
 
 def excluir(id_perda):
-    """Exclui a perda; FKs com RESTRICT podem impedir (erro 1451)."""
-    id_validado = validar_id(id_perda, "ID do registro de perda")
-    return exigir(repositorio.excluir(id_validado), NAO_ENCONTRADO)
+    """Exclui perda, objeto e anexos numa transação, se não houver dependências."""
+    return exclusao_registro_service.excluir_perda(id_perda)

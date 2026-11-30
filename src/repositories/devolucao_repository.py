@@ -1,5 +1,7 @@
 """Persistência de Devolucao: SQL parametrizado, sem regras de tela."""
 
+from typing import Any
+
 from database import conexao
 from models.devolucao import Devolucao
 
@@ -12,6 +14,7 @@ COLUNAS = (
 def listar(
     id_reivindicacao: int | None = None,
     id_funcionario_responsavel: int | None = None,
+    conn: Any | None = None,
 ) -> list[Devolucao]:
     """Lista devoluções por reivindicação e/ou funcionário responsável."""
     sql = f"SELECT {COLUNAS} FROM Devolucao WHERE 1 = 1"
@@ -26,8 +29,8 @@ def listar(
 
     sql += " ORDER BY id_devolucao"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, tuple(parametros))
             return [Devolucao.from_row(linha) for linha in cursor.fetchall()]
@@ -35,12 +38,12 @@ def listar(
             cursor.close()
 
 
-def buscar_por_id(id_devolucao: int) -> Devolucao | None:
+def buscar_por_id(id_devolucao: int, conn: Any | None = None) -> Devolucao | None:
     """Busca uma devolução pela chave primária."""
     sql = f"SELECT {COLUNAS} FROM Devolucao WHERE id_devolucao = %s"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, (id_devolucao,))
             linha = cursor.fetchone()
@@ -49,7 +52,7 @@ def buscar_por_id(id_devolucao: int) -> Devolucao | None:
             cursor.close()
 
 
-def inserir(devolucao: Devolucao) -> int:
+def inserir(devolucao: Devolucao, conn: Any | None = None) -> int:
     """Insere uma devolução; id_reivindicacao é UNIQUE."""
     sql = (
         "INSERT INTO Devolucao "
@@ -62,8 +65,8 @@ def inserir(devolucao: Devolucao) -> int:
         devolucao.descricao,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return int(cursor.lastrowid or 0)
@@ -71,7 +74,7 @@ def inserir(devolucao: Devolucao) -> int:
             cursor.close()
 
 
-def atualizar(devolucao: Devolucao) -> bool:
+def atualizar(devolucao: Devolucao, conn: Any | None = None) -> bool:
     """Atualiza uma devolução; não altera data_devolucao."""
     sql = (
         "UPDATE Devolucao SET id_reivindicacao = %s, "
@@ -85,8 +88,8 @@ def atualizar(devolucao: Devolucao) -> bool:
         devolucao.id_devolucao,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return cursor.rowcount > 0

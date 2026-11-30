@@ -4,6 +4,8 @@ O banco aplica ck_anexo_destino: pelo menos um entre id_objeto e
 id_devolucao deve estar preenchido.
 """
 
+from typing import Any
+
 from database import conexao
 from models.anexo import Anexo
 
@@ -16,6 +18,7 @@ def listar(
     id_objeto: int | None = None,
     id_devolucao: int | None = None,
     nome_arquivo: str = "",
+    conn: Any | None = None,
 ) -> list[Anexo]:
     """Lista anexos por objeto, devolução e/ou nome de arquivo."""
     sql = f"SELECT {COLUNAS} FROM Anexo WHERE 1 = 1"
@@ -33,8 +36,8 @@ def listar(
 
     sql += " ORDER BY id_anexo"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, tuple(parametros))
             return [Anexo.from_row(linha) for linha in cursor.fetchall()]
@@ -56,7 +59,7 @@ def buscar_por_id(id_anexo: int) -> Anexo | None:
             cursor.close()
 
 
-def inserir(anexo: Anexo) -> int:
+def inserir(anexo: Anexo, conn: Any | None = None) -> int:
     """Insere um anexo; arquivo é enviado como bytes."""
     sql = (
         "INSERT INTO Anexo "
@@ -71,8 +74,8 @@ def inserir(anexo: Anexo) -> int:
         anexo.arquivo,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return int(cursor.lastrowid or 0)
@@ -105,12 +108,12 @@ def atualizar(anexo: Anexo) -> bool:
             cursor.close()
 
 
-def excluir(id_anexo: int) -> bool:
+def excluir(id_anexo: int, conn: Any | None = None) -> bool:
     """Exclui um anexo."""
     sql = "DELETE FROM Anexo WHERE id_anexo = %s"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, (id_anexo,))
             return cursor.rowcount > 0

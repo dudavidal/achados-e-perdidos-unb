@@ -1,5 +1,7 @@
 """Persistência de RegistroPerda: SQL parametrizado, sem regras de tela."""
 
+from typing import Any
+
 from database import conexao
 from models.registro_perda import RegistroPerda
 
@@ -14,6 +16,7 @@ def listar(
     id_usuario: int | None = None,
     id_local: int | None = None,
     status: str = "",
+    conn: Any | None = None,
 ) -> list[RegistroPerda]:
     """Lista registros de perda pelos filtros informados."""
     sql = f"SELECT {COLUNAS} FROM RegistroPerda WHERE 1 = 1"
@@ -34,8 +37,8 @@ def listar(
 
     sql += " ORDER BY id_perda"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, tuple(parametros))
             return [RegistroPerda.from_row(linha) for linha in cursor.fetchall()]
@@ -43,12 +46,12 @@ def listar(
             cursor.close()
 
 
-def buscar_por_id(id_perda: int) -> RegistroPerda | None:
+def buscar_por_id(id_perda: int, conn: Any | None = None) -> RegistroPerda | None:
     """Busca um registro de perda pela chave primária."""
     sql = f"SELECT {COLUNAS} FROM RegistroPerda WHERE id_perda = %s"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, (id_perda,))
             linha = cursor.fetchone()
@@ -57,7 +60,7 @@ def buscar_por_id(id_perda: int) -> RegistroPerda | None:
             cursor.close()
 
 
-def inserir(registro: RegistroPerda) -> int:
+def inserir(registro: RegistroPerda, conn: Any | None = None) -> int:
     """Insere uma perda; data_registro usa o DEFAULT do banco."""
     sql = (
         "INSERT INTO RegistroPerda "
@@ -73,8 +76,8 @@ def inserir(registro: RegistroPerda) -> int:
         registro.status,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return int(cursor.lastrowid or 0)
@@ -82,7 +85,7 @@ def inserir(registro: RegistroPerda) -> int:
             cursor.close()
 
 
-def atualizar(registro: RegistroPerda) -> bool:
+def atualizar(registro: RegistroPerda, conn: Any | None = None) -> bool:
     """Atualiza uma perda; não altera data_registro."""
     sql = (
         "UPDATE RegistroPerda SET id_objeto = %s, id_usuario = %s, "
@@ -99,8 +102,8 @@ def atualizar(registro: RegistroPerda) -> bool:
         registro.id_perda,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return cursor.rowcount > 0
@@ -108,12 +111,12 @@ def atualizar(registro: RegistroPerda) -> bool:
             cursor.close()
 
 
-def excluir(id_perda: int) -> bool:
+def excluir(id_perda: int, conn: Any | None = None) -> bool:
     """Exclui uma perda. FKs com RESTRICT podem impedir."""
     sql = "DELETE FROM RegistroPerda WHERE id_perda = %s"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, (id_perda,))
             return cursor.rowcount > 0

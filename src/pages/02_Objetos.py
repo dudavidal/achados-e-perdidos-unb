@@ -19,7 +19,10 @@ from services import anexo_service, categoria_service, objeto_service
 from services.comum import mensagem_erro_banco
 
 TITULO = "Objetos"
-DESCRICAO = "Consulte, cadastre, edite e exclua objetos e envie fotos."
+DESCRICAO = (
+    "Consulte, pesquise, edite e exclua objetos registrados por perdas ou "
+    "encontros, e visualize as fotos enviadas."
+)
 
 
 def executar(acao, funcao, *args):
@@ -63,6 +66,7 @@ def listar_objetos():
             objeto.id_objeto,
             {
                 "Título": objeto.titulo,
+                "Descrição": ui.previa_descricao(objeto.descricao),
                 "Categoria": categorias.get(objeto.id_categoria, "—"),
                 "Marca": objeto.marca or "—",
                 "Cor": objeto.cor or "—",
@@ -70,9 +74,21 @@ def listar_objetos():
                 "Cadastro": str(objeto.data_cadastro or "—"),
             },
             objeto.to_dict(),
+            detalhes={"Descrição completa": objeto.descricao or "Sem descrição cadastrada."},
         )
         for objeto in objeto_service.listar({})
     ]
+
+
+def detalhes_fotos(registro):
+    """Mostra as fotos do objeto selecionado dentro do expander de detalhes."""
+    fotos = executar("consultar as fotos", objeto_service.listar_fotos, registro.id) or []
+    if not fotos:
+        st.caption("Nenhuma foto cadastrada para este objeto.")
+        return
+    st.caption("Fotos do objeto")
+    for foto in fotos:
+        ui.visualizar_anexo(foto, key_prefix=f"detalhes_objeto_{registro.id}")
 
 
 campos_objeto = [
@@ -105,11 +121,16 @@ with aba_objetos:
         ui_crud.ConfigCRUD(
             chave="objetos",
             titulo="Objetos cadastrados",
-            descricao="Pesquise por título, categoria ou status e use as ações da tabela.",
-            colunas=["Título", "Categoria", "Marca", "Cor", "Status", "Cadastro"],
-            campos_criar=campos_objeto,
+            descricao=(
+                "Pesquise por título, descrição, categoria ou status. "
+                "Selecione uma linha para ver os detalhes e as fotos."
+            ),
+            colunas=["Título", "Descrição", "Categoria", "Marca", "Cor", "Status", "Cadastro"],
+            campos_criar=[],
             campos_editar=campos_objeto,
             servico=objeto_service,
+            permitir_criar=False,
+            detalhes_extras=detalhes_fotos,
             listar=listar_objetos,
             filtros=[
                 ui_crud.Filtro("id_categoria", "Categoria", opcoes_categorias),
@@ -117,7 +138,7 @@ with aba_objetos:
             ],
             rotulo_registro="objeto",
             mensagem_vazia="Nenhum objeto cadastrado.",
-            placeholder_busca="Pesquise por título, marca, cor ou categoria",
+            placeholder_busca="Pesquise por título, descrição, marca, cor ou categoria",
             aviso_exclusao=(
                 "Objetos com registro de encontro/perda ou anexos podem impedir "
                 "a exclusão."

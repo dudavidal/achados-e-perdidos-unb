@@ -1,7 +1,9 @@
 """Reivindicações, análise, devoluções e comprovantes.
 
 Fluxo preservado: solicitar (Pendente) → analisar (gera Atendimento) →
-devolver (só Aprovada; marca encontro e objeto como Devolvido).
+devolver (só Aprovada; marca encontro, objeto e perda vinculada).
+As validações de disponibilidade também vivem nos services, não só nos
+seletores desta tela.
 """
 
 from pathlib import Path
@@ -26,13 +28,15 @@ from services import (
     reivindicacao_service,
     usuario_service,
 )
-from services.comum import mensagem_erro_banco
+from services.comum import mensagem_erro_banco, validar_id
 
 TITULO = "Reivindicações e devoluções"
 DESCRICAO = (
     "Solicite a devolução de um objeto encontrado, acompanhe a análise e registre "
     "a devolução com seu comprovante."
 )
+
+DIALOGO_REIVINDICACOES = "ui_crud_reivindicacoes_dialogo"
 
 
 def executar(acao, funcao, *args):
@@ -45,24 +49,10 @@ def executar(acao, funcao, *args):
     return None
 
 
-def opcoes_encontros():
-    return [
-        (registro.id_registro, f"{objeto.titulo} · {registro.status}")
-        for registro, objeto in encontro_service.listar({})
-    ]
-
-
 def opcoes_usuarios():
     return [
         (usuario.id_usuario, f"{usuario.nome} · {usuario.email}")
         for usuario in usuario_service.listar({})
-    ]
-
-
-def opcoes_perdas():
-    return [
-        (perda.id_perda, f"{objeto.titulo} · {perda.data_perda}")
-        for perda, objeto in perda_service.listar({})
     ]
 
 
@@ -80,6 +70,73 @@ def opcoes_funcionarios():
     ]
 
 
+def opcoes_encontros():
+    """Só encontros ainda não devolvidos e sem reivindicação aprovada."""
+    return [
+        (registro.id_registro, f"{objeto.titulo} · {registro.status}")
+        for registro, objeto in reivindicacao_service.listar_encontros_disponiveis()
+    ]
+
+
+def id_reclamante_formulario():
+    """Lê o reclamante já escolhido no diálogo de cadastro/edição."""
+    aberto = st.session_state.get(DIALOGO_REIVINDICACOES)
+    editando = bool(aberto and aberto[0] == "editar")
+    prefixo = (
+        "ui_crud_reivindicacoes_form_edicao"
+        if editando
+        else "ui_crud_reivindicacoes_form_novo"
+    )
+    id_usuario = st.session_state.get(f"{prefixo}_id_usuario_reclamante")
+    if id_usuario and str(id_usuario).isdigit():
+        return int(id_usuario)
+    if editando:
+        try:
+            return reivindicacao_service.buscar(aberto[1]).id_usuario_reclamante
+        except (ValueError, IndexError, TypeError):
+            return None
+    return None
+
+
+def opcoes_perdas():
+    """Perdas do reclamante que ainda não foram solucionadas."""
+    id_usuario = id_reclamante_formulario()
+    perdas = reivindicacao_service.listar_perdas_disponiveis(id_usuario)
+    objetos = {
+        objeto.id_objeto: objeto for objeto in objeto_service.listar({})
+    }
+    opcoes = [
+        (
+            perda.id_perda,
+            f"{objetos[perda.id_objeto].titulo if perda.id_objeto in objetos else 'Objeto ' + str(perda.id_objeto)} · {perda.data_perda}",
+        )
+        for perda in perdas
+    ]
+
+    # Ao editar um pedido antigo, mantém a perda já vinculada visível mesmo que
+    # ela tenha sido solucionada depois; assim o formulário não a apaga sozinho.
+    aberto = st.session_state.get(DIALOGO_REIVINDICACOES)
+    if aberto and aberto[0] == "editar":
+        try:
+            atual = reivindicacao_service.buscar(aberto[1])
+            ids = {id_perda for id_perda, _ in opcoes}
+            if (
+                atual.id_perda
+                and atual.id_usuario_reclamante == id_usuario
+                and atual.id_perda not in ids
+            ):
+                perda = perda_service.buscar(atual.id_perda)
+                objeto = objetos.get(perda.id_objeto)
+                rotulo = (
+                    f"{objeto.titulo if objeto else 'Objeto ' + str(perda.id_objeto)}"
+                    f" · {perda.data_perda} · já vinculada"
+                )
+                opcoes.append((atual.id_perda, rotulo))
+        except (ValueError, IndexError, TypeError):
+            pass
+    return opcoes
+
+
 def opcoes_reivindicacoes(status=None):
     return [
         (
@@ -92,6 +149,26 @@ def opcoes_reivindicacoes(status=None):
         )
         for reivindicacao in reivindicacao_service.listar(status or "")
         if status is None or reivindicacao.status_analise == status
+    ]
+
+
+def opcoes_pendentes():
+    return [
+        (
+            item.id_reivindicacao,
+            f"Reivindicação {item.id_reivindicacao} · {item.descricao_comprovacao[:40]}",
+        )
+        for item in reivindicacao_service.listar_pendentes()
+    ]
+
+
+def opcoes_aprovadas_sem_devolucao():
+    return [
+        (
+            item.id_reivindicacao,
+            f"Reivindicação {item.id_reivindicacao} · {item.descricao_comprovacao[:40]}",
+        )
+        for item in reivindicacao_service.listar_aprovadas_sem_devolucao()
     ]
 
 
@@ -118,7 +195,7 @@ def listar_reivindicacoes():
     }
     objetos = {objeto.id_objeto: objeto for objeto in objeto_service.listar({})}
     registros = []
-    for reivindicacao in reivindicacao_service.listar(""):
+    for reivindicacao in reivindicacao_service.listar_todas():
         usuario = usuarios.get(reivindicacao.id_usuario_reclamante)
         encontro = encontros.get(reivindicacao.id_registro)
         objeto = objetos.get(encontro.id_objeto) if encontro else None
@@ -145,12 +222,18 @@ def listar_devolucoes():
     }
     reivindicacoes = {
         item.id_reivindicacao: item
-        for item in reivindicacao_service.listar("")
+        for item in reivindicacao_service.listar_todas()
     }
+    encontros = {
+        item.id_registro: item for item, _ in encontro_service.listar({})
+    }
+    objetos = {objeto.id_objeto: objeto for objeto in objeto_service.listar({})}
     registros = []
     for devolucao in devolucao_service.listar():
         funcionario = funcionarios.get(devolucao.id_funcionario_responsavel)
         reivindicacao = reivindicacoes.get(devolucao.id_reivindicacao)
+        encontro = encontros.get(reivindicacao.id_registro) if reivindicacao else None
+        objeto = objetos.get(encontro.id_objeto) if encontro else None
         registros.append(
             ui_crud.Registro(
                 devolucao.id_devolucao,
@@ -160,6 +243,7 @@ def listar_devolucoes():
                         if reivindicacao
                         else str(devolucao.id_reivindicacao)
                     ),
+                    "Objeto": objeto.titulo if objeto else "—",
                     "Responsável": funcionario.cargo if funcionario else "—",
                     "Data": str(devolucao.data_devolucao or "—"),
                     "Descrição": devolucao.descricao or "—",
@@ -170,10 +254,70 @@ def listar_devolucoes():
     return registros
 
 
+def tabela_historico(registros, colunas, mensagem):
+    if not registros:
+        ui.tabela_vazia(colunas, mensagem)
+        return
+    st.dataframe(
+        pd.DataFrame([registro.dados for registro in registros]),
+        hide_index=True,
+        width="stretch",
+        alt="Histórico completo",
+    )
+    st.caption(f"{len(registros)} registro(s) no histórico.")
+
+
+def solicitar_validado(dados):
+    """Validação da tela antes de chamar o service (que valida de novo)."""
+    reivindicacao_service.validar_objeto_para_reivindicacao(dados.get("id_registro"))
+    id_usuario = validar_id(
+        dados.get("id_usuario_reclamante"), "ID do usuário reclamante"
+    )
+    id_perda = dados.get("id_perda")
+    if id_perda not in (None, ""):
+        reivindicacao_service.validar_perda_vinculada(id_perda, id_usuario)
+    return reivindicacao_service.solicitar(dados)
+
+
+def atualizar_validado(id_reivindicacao, dados):
+    atual = reivindicacao_service.buscar(id_reivindicacao)
+    if str(dados.get("id_registro")) != str(atual.id_registro):
+        reivindicacao_service.validar_objeto_para_reivindicacao(
+            dados.get("id_registro")
+        )
+    id_usuario = validar_id(
+        dados.get("id_usuario_reclamante"), "ID do usuário reclamante"
+    )
+    id_perda = dados.get("id_perda")
+    if id_perda not in (None, ""):
+        reivindicacao_service.validar_perda_vinculada(
+            id_perda,
+            id_usuario,
+            permitir_resolvida=str(id_perda) == str(atual.id_perda),
+        )
+    return reivindicacao_service.atualizar(id_reivindicacao, dados)
+
+
+def analisar_validado(id_reivindicacao, id_funcionario, aprovada, observacao):
+    atual = reivindicacao_service.buscar(id_reivindicacao)
+    if atual.status_analise != reivindicacao_service.PENDENTE:
+        raise ValueError("Somente reivindicações pendentes podem ser analisadas.")
+    reivindicacao_service.validar_objeto_para_reivindicacao(atual.id_registro)
+    return reivindicacao_service.analisar(
+        id_reivindicacao, id_funcionario, aprovada, observacao
+    )
+
+
+def registrar_devolucao_validado(dados):
+    devolucao_service.validar_pode_devolver(dados.get("id_reivindicacao"))
+    return devolucao_service.registrar(dados)
+
+
 campos_reivindicacao = [
     ui_crud.Campo(
         "id_registro", "Encontro", tipo="opcoes", obrigatorio=True,
         opcoes=opcoes_encontros,
+        ajuda="Só aparecem objetos não devolvidos e sem reivindicação aprovada.",
     ),
     ui_crud.Campo(
         "id_usuario_reclamante", "Reclamante", tipo="opcoes", obrigatorio=True,
@@ -182,24 +326,13 @@ campos_reivindicacao = [
     ui_crud.Campo(
         "id_perda", "Perda vinculada (opcional)", tipo="opcoes",
         opcoes=opcoes_perdas, permitir_vazio=True,
+        ajuda="Só aparecem perdas do reclamante que ainda não foram solucionadas.",
     ),
     ui_crud.Campo(
         "descricao_comprovacao", "Descrição da comprovação", tipo="area",
         obrigatorio=True, max_chars=65535,
         ajuda="Modelo, cor, marca e sinais distintivos do objeto.",
     ),
-]
-
-campos_devolucao_criar = [
-    ui_crud.Campo(
-        "id_reivindicacao", "Reivindicação aprovada", tipo="opcoes",
-        obrigatorio=True, opcoes=lambda: opcoes_reivindicacoes("Aprovada"),
-    ),
-    ui_crud.Campo(
-        "id_funcionario_responsavel", "Funcionário responsável", tipo="opcoes",
-        obrigatorio=True, opcoes=opcoes_funcionarios,
-    ),
-    ui_crud.Campo("descricao", "Descrição da devolução", tipo="area", max_chars=65535),
 ]
 
 campos_devolucao_editar = [
@@ -212,25 +345,42 @@ campos_devolucao_editar = [
 
 ui.cabecalho(TITULO, DESCRICAO)
 
-aba_reivindicacoes, aba_analise, aba_devolucoes, aba_acompanhamento = st.tabs(
-    ["Reivindicações", "Análise", "Devoluções", "Acompanhamento"]
+(
+    aba_nova,
+    aba_analise,
+    aba_devolucao,
+    aba_historico_reivindicacoes,
+    aba_historico_devolucoes,
+    aba_objetos,
+) = st.tabs(
+    [
+        "Nova reivindicação",
+        "Analisar reivindicação",
+        "Registrar devolução",
+        "Histórico de reivindicações",
+        "Histórico de devoluções",
+        "Consulta de objetos",
+    ]
 )
 
-with aba_reivindicacoes:
+with aba_nova:
     ui_crud.crud(
         ui_crud.ConfigCRUD(
             chave="reivindicacoes",
-            titulo="Reivindicações",
-            descricao="Solicite, pesquise, edite e exclua pedidos de devolução.",
+            titulo="Nova reivindicação",
+            descricao=(
+                "Objetos encontrados que ainda não foram devolvidos e estão "
+                "disponíveis. A perda vinculada só lista perdas não solucionadas "
+                "do reclamante."
+            ),
             colunas=["Reclamante", "Objeto", "Comprovação", "Análise", "Solicitação"],
             campos_criar=campos_reivindicacao,
             campos_editar=campos_reivindicacao,
             servico=reivindicacao_service,
-            criar=reivindicacao_service.solicitar,
+            criar=solicitar_validado,
+            atualizar=atualizar_validado,
             listar=listar_reivindicacoes,
-            filtros=[
-                ui_crud.Filtro("status_analise", "Análise", list(ui.STATUS_ANALISE))
-            ],
+            filtros=[ui_crud.Filtro("status_analise", "Análise", list(ui.STATUS_ANALISE))],
             rotulo_registro="reivindicação",
             mensagem_vazia="Nenhuma reivindicação cadastrada.",
             placeholder_busca="Pesquise por reclamante, objeto ou comprovação",
@@ -249,7 +399,7 @@ with aba_analise:
         )
         id_analise = ui_crud.seletor(
             "Reivindicação pendente",
-            lambda: opcoes_reivindicacoes("Pendente"),
+            opcoes_pendentes,
             "reiv_analise_id",
             "— Selecione uma solicitação pendente —",
         )
@@ -273,7 +423,7 @@ with aba_analise:
         if aprovar or recusar:
             id_atendimento = executar(
                 "analisar a reivindicação",
-                reivindicacao_service.analisar,
+                analisar_validado,
                 id_analise,
                 id_func_analise,
                 aprovar,
@@ -285,21 +435,78 @@ with aba_analise:
                     f"Reivindicação {resultado}. Atendimento {id_atendimento} registrado."
                 )
 
-with aba_devolucoes:
+with aba_devolucao:
+    with ui.cartao("registrar_devolucao"):
+        st.subheader("Registrar devolução", anchor=False)
+        st.caption(
+            "A listagem traz somente reivindicações aprovadas que ainda não "
+            "possuem devolução. Ao registrar, objeto e encontro viram 'Devolvido' "
+            "e a perda vinculada vira 'Solucionado'."
+        )
+        id_devolucao_reiv = ui_crud.seletor(
+            "Reivindicação aprovada",
+            opcoes_aprovadas_sem_devolucao,
+            "dev_registrar_reiv",
+            "— Selecione uma reivindicação aprovada —",
+        )
+        id_devolucao_func = ui_crud.seletor(
+            "Funcionário responsável",
+            opcoes_funcionarios,
+            "dev_registrar_func",
+        )
+        descricao_devolucao = st.text_area(
+            "Descrição da devolução", key="dev_registrar_descricao", max_chars=65535
+        )
+        registrar = st.button(
+            "Registrar devolução",
+            icon=":material/assignment_turned_in:",
+            type="primary",
+            width="stretch",
+            disabled=id_devolucao_reiv is None or id_devolucao_func is None,
+            key="dev_registrar_btn",
+        )
+        if registrar:
+            id_devolucao = executar(
+                "registrar a devolução",
+                registrar_devolucao_validado,
+                {
+                    "id_reivindicacao": id_devolucao_reiv,
+                    "id_funcionario_responsavel": id_devolucao_func,
+                    "descricao": descricao_devolucao,
+                },
+            )
+            if id_devolucao:
+                st.success(f"Devolução {id_devolucao} registrada com sucesso.")
+
+with aba_historico_reivindicacoes:
+    with ui.cartao("historico_reivindicacoes"):
+        st.subheader("Histórico de reivindicações", anchor=False)
+        st.caption("Todas as reivindicações, independentemente do status.")
+        tabela_historico(
+            listar_reivindicacoes(),
+            ["Reclamante", "Objeto", "Comprovação", "Análise", "Solicitação"],
+            "Nenhuma reivindicação cadastrada.",
+        )
+
+with aba_historico_devolucoes:
     ui_crud.crud(
         ui_crud.ConfigCRUD(
             chave="devolucoes",
-            titulo="Devoluções",
-            descricao="Registre, pesquise, edite e exclua devoluções aprovadas.",
-            colunas=["Reivindicação", "Responsável", "Data", "Descrição"],
-            campos_criar=campos_devolucao_criar,
+            titulo="Histórico de devoluções",
+            descricao=(
+                "Todos os objetos já devolvidos. Edite os dados da devolução ou "
+                "anexe um comprovante quando houver."
+            ),
+            colunas=["Reivindicação", "Objeto", "Responsável", "Data", "Descrição"],
+            campos_criar=[],
             campos_editar=campos_devolucao_editar,
             servico=devolucao_service,
+            permitir_criar=False,
             criar=devolucao_service.registrar,
             listar=listar_devolucoes,
             rotulo_registro="devolução",
             mensagem_vazia="Nenhuma devolução registrada.",
-            placeholder_busca="Pesquise por reivindicação, responsável ou descrição",
+            placeholder_busca="Pesquise por reivindicação, objeto, responsável ou descrição",
             aviso_exclusao="Comprovantes anexados podem impedir a exclusão.",
         )
     )
@@ -380,43 +587,37 @@ with aba_devolucoes:
             if anexo is not None:
                 ui.visualizar_anexo(anexo, key_prefix="devolucao_anexo")
 
-with aba_acompanhamento:
-    with ui.cartao("historico_reivindicacao"):
-        st.subheader("Histórico de status", anchor=False)
-        st.caption(
-            "O HistoricoStatus é preenchido pelo trigger previsto em "
-            "sql/04_triggers.sql. Até lá, as alterações manuais não geram linhas."
+with aba_objetos:
+    with ui.cartao("consulta_objetos_reivindicacoes"):
+        st.subheader("Consulta de objetos", anchor=False)
+        st.caption("Todos os objetos cadastrados, com filtro por status.")
+        status_objeto = st.selectbox(
+            "Status", ["Todos"] + ui.STATUS_OBJETO, key="reiv_objetos_status"
         )
-        id_registro_historico = ui_crud.seletor(
-            "Encontro", opcoes_encontros, "reiv_historico_encontro"
-        )
-        if id_registro_historico is None:
-            st.caption("Selecione um encontro para consultar o histórico.")
-            historico = []
-        else:
-            historico = executar(
-                "consultar o histórico",
-                encontro_service.listar_historico,
-                id_registro_historico,
-            ) or []
-        if historico:
+        filtros = {"status": "" if status_objeto == "Todos" else status_objeto}
+        objetos = executar("consultar os objetos", objeto_service.listar, filtros) or []
+        if objetos:
             st.dataframe(
                 pd.DataFrame(
                     [
                         {
-                            "De": item.status_anterior,
-                            "Para": item.status_novo,
-                            "Funcionário": str(item.id_funcionario or "-"),
-                            "Data": item.data_alteracao,
+                            "ID": objeto.id_objeto,
+                            "Título": objeto.titulo,
+                            "Descrição": ui.previa_descricao(objeto.descricao),
+                            "Marca": objeto.marca or "—",
+                            "Cor": objeto.cor or "—",
+                            "Status": objeto.status,
                         }
-                        for item in historico
+                        for objeto in objetos
                     ]
                 ),
                 hide_index=True,
                 width="stretch",
+                alt="Objetos cadastrados",
             )
+            st.caption(f"{len(objetos)} objeto(s) encontrado(s).")
         else:
             ui.tabela_vazia(
-                ["De", "Para", "Funcionário", "Data"],
-                "Nenhuma alteração de status carregada.",
+                ["ID", "Título", "Descrição", "Marca", "Cor", "Status"],
+                "Nenhum objeto encontrado com esse status.",
             )

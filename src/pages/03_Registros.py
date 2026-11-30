@@ -20,8 +20,10 @@ import ui_crud
 from services import (
     categoria_service,
     encontro_service,
+    exclusao_registro_service,
     funcionario_service,
     local_service,
+    objeto_service,
     perda_service,
     posto_coleta_service,
     usuario_service,
@@ -141,6 +143,7 @@ def listar_encontros():
                 registro.id_registro,
                 {
                     "Objeto": objeto.titulo if objeto else "—",
+                    "Descrição": ui.previa_descricao(objeto.descricao if objeto else None),
                     "Posto": posto.nome_posto if posto else "—",
                     "Quem encontrou": usuario.nome if usuario else "Anônimo",
                     "Recebeu": funcionario.cargo if funcionario else "—",
@@ -148,6 +151,13 @@ def listar_encontros():
                     "Status": registro.status,
                 },
                 brutos,
+                detalhes={
+                    "Descrição completa": (
+                        (objeto.descricao or "Sem descrição cadastrada.")
+                        if objeto
+                        else "Objeto não encontrado."
+                    )
+                },
             )
         )
     return registros
@@ -167,12 +177,21 @@ def listar_perdas():
                 perda.id_perda,
                 {
                     "Objeto": objeto.titulo if objeto else "—",
+                    "Descrição": ui.previa_descricao(objeto.descricao if objeto else None),
                     "Local": f"{local.campus} · {local.bloco_predio}" if local else "—",
                     "Usuário": usuario.nome if usuario else "—",
                     "Data da perda": str(perda.data_perda or "—"),
                     "Status": perda.status,
                 },
                 brutos,
+                detalhes={
+                    "Descrição completa": (
+                        (objeto.descricao or "Sem descrição cadastrada.")
+                        if objeto
+                        else "Objeto não encontrado."
+                    ),
+                    "Observações da perda": perda.descricao or "Sem observações.",
+                },
             )
         )
     return registros
@@ -189,7 +208,15 @@ dados_objeto = [
     ui_crud.Campo("cor", "Cor", max_chars=30),
 ]
 
+campo_foto = ui_crud.Campo(
+    "foto",
+    "Foto do objeto",
+    tipo="arquivo",
+    ajuda="Opcional. A foto é gravada no banco junto com o registro.",
+)
+
 campos_encontro_criar = dados_objeto + [
+    campo_foto,
     ui_crud.Campo("titulo_secao", "Dados da entrega", tipo="titulo"),
     ui_crud.Campo(
         "id_posto", "Posto de coleta", tipo="opcoes", obrigatorio=True,
@@ -236,11 +263,12 @@ campos_encontro_editar = [
     ui_crud.Campo("local_exato_encontrado", "Local exato onde foi encontrado", max_chars=150),
     ui_crud.Campo(
         "status", "Status", tipo="opcoes", obrigatorio=True,
-        opcoes=list(ui.STATUS_OBJETO),
+        opcoes=list(ui.STATUS_PERDA),
     ),
 ]
 
 campos_perda_criar = dados_objeto + [
+    campo_foto,
     ui_crud.Campo("titulo_secao", "Dados da perda", tipo="titulo"),
     ui_crud.Campo(
         "id_usuario", "Usuário que perdeu", tipo="opcoes", obrigatorio=True,
@@ -270,7 +298,7 @@ campos_perda_editar = [
     ui_crud.Campo("observacao", "Observações", tipo="area", max_chars=65535),
     ui_crud.Campo(
         "status", "Status", tipo="opcoes", obrigatorio=True,
-        opcoes=list(ui.STATUS_OBJETO),
+        opcoes=list(ui.STATUS_PERDA),
     ),
 ]
 
@@ -289,7 +317,7 @@ with aba_encontro:
                 "O cadastro cria o objeto e o registro de encontro. A entrega "
                 "anônima é permitida."
             ),
-            colunas=["Objeto", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
+            colunas=["Objeto", "Descrição", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
             campos_criar=campos_encontro_criar,
             campos_editar=campos_encontro_editar,
             servico=encontro_service,
@@ -302,8 +330,12 @@ with aba_encontro:
             ],
             rotulo_registro="encontro",
             mensagem_vazia="Nenhum encontro cadastrado.",
-            placeholder_busca="Pesquise por objeto, posto, usuário ou status",
-            aviso_exclusao="A exclusão não remove o objeto vinculado.",
+            placeholder_busca="Pesquise por objeto, descrição, posto, usuário ou status",
+            aviso_exclusao=(
+                "A confirmação mostra o que será excluído. Registros com "
+                "reivindicação, atendimento ou devolução não podem ser removidos."
+            ),
+            descrever_exclusao=exclusao_registro_service.descrever_encontro,
         )
     )
 
@@ -313,7 +345,7 @@ with aba_perda:
             chave="perdas",
             titulo="Objetos perdidos",
             descricao="O cadastro cria o objeto e o registro de perda.",
-            colunas=["Objeto", "Local", "Usuário", "Data da perda", "Status"],
+            colunas=["Objeto", "Descrição", "Local", "Usuário", "Data da perda", "Status"],
             campos_criar=campos_perda_criar,
             campos_editar=campos_perda_editar,
             servico=perda_service,
@@ -322,12 +354,16 @@ with aba_perda:
             listar=listar_perdas,
             filtros=[
                 ui_crud.Filtro("id_local", "Local", opcoes_locais),
-                ui_crud.Filtro("status", "Status", list(ui.STATUS_OBJETO)),
+                ui_crud.Filtro("status", "Status", list(ui.STATUS_PERDA)),
             ],
             rotulo_registro="perda",
             mensagem_vazia="Nenhuma perda cadastrada.",
-            placeholder_busca="Pesquise por objeto, local, usuário ou status",
-            aviso_exclusao="A exclusão não remove o objeto vinculado.",
+            placeholder_busca="Pesquise por objeto, descrição, local, usuário ou status",
+            aviso_exclusao=(
+                "A confirmação mostra o que será excluído. Registros com "
+                "reivindicação, atendimento ou devolução não podem ser removidos."
+            ),
+            descrever_exclusao=exclusao_registro_service.descrever_perda,
         )
     )
 
@@ -336,7 +372,9 @@ with aba_consulta:
         st.subheader("Consultar registros", anchor=False)
         col_termo, col_status, col_periodo = st.columns(3)
         with col_termo:
-            termo = st.text_input("Título do objeto", key="reg_filtro_titulo")
+            termo = st.text_input(
+                "Título ou descrição do objeto", key="reg_filtro_titulo"
+            )
         with col_status:
             status = st.selectbox(
                 "Status do objeto", ["Todos"] + ui.STATUS_OBJETO, key="reg_filtro_status"
@@ -346,6 +384,7 @@ with aba_consulta:
 
     filtros = {
         "titulo": termo,
+        "descricao": termo,
         "status": "" if status == "Todos" else status,
         "data_inicial": data_inicial,
     }
@@ -361,6 +400,7 @@ with aba_consulta:
                         {
                             "ID": registro.id_registro,
                             "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                            "Descrição": ui.previa_descricao(objeto.descricao),
                             "Posto": registro.id_posto,
                             "Quem encontrou": str(registro.id_usuario_encontrou or "Anônimo"),
                             "Recebeu": registro.id_funcionario_recebeu,
@@ -375,7 +415,7 @@ with aba_consulta:
             )
         else:
             ui.tabela_vazia(
-                ["ID", "Objeto", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
+                ["ID", "Objeto", "Descrição", "Posto", "Quem encontrou", "Recebeu", "Entrega", "Status"],
                 "Nenhum encontro encontrado com esses filtros.",
             )
 
@@ -388,6 +428,7 @@ with aba_consulta:
                         {
                             "ID": perda.id_perda,
                             "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                            "Descrição": ui.previa_descricao(objeto.descricao),
                             "Local": perda.id_local,
                             "Usuário": perda.id_usuario,
                             "Data da perda": perda.data_perda,
@@ -401,8 +442,31 @@ with aba_consulta:
             )
         else:
             ui.tabela_vazia(
-                ["ID", "Objeto", "Local", "Usuário", "Data da perda", "Status"],
+                ["ID", "Objeto", "Descrição", "Local", "Usuário", "Data da perda", "Status"],
                 "Nenhuma perda encontrada com esses filtros.",
+            )
+
+    with ui.cartao("detalhes_objetos_consulta"):
+        st.subheader("Detalhes do objeto", anchor=False)
+        objetos_consulta = {
+            objeto.id_objeto: objeto
+            for _, objeto in list(encontros or []) + list(perdas or [])
+        }
+        opcoes_detalhes = [
+            (id_objeto, f"{objeto.titulo} · {id_objeto}")
+            for id_objeto, objeto in objetos_consulta.items()
+        ]
+        id_detalhe = ui_crud.seletor(
+            "Objeto", opcoes_detalhes, "reg_detalhe_objeto", "— Selecione um objeto —"
+        )
+        if id_detalhe is None:
+            st.caption("Selecione um objeto para ver a descrição completa.")
+        else:
+            fotos = executar(
+                "consultar as fotos", objeto_service.listar_fotos, id_detalhe
+            ) or []
+            ui.detalhes_objeto(
+                objetos_consulta[id_detalhe], fotos, chave="reg_detalhes_objeto"
             )
 
     with ui.cartao("historico_registros"):

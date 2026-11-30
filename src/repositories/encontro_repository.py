@@ -1,5 +1,7 @@
 """Persistência de RegistroEncontro: SQL parametrizado, sem regras de tela."""
 
+from typing import Any
+
 from database import conexao
 from models.registro_encontro import RegistroEncontro
 
@@ -15,6 +17,7 @@ def listar(
     id_posto: int | None = None,
     id_funcionario_recebeu: int | None = None,
     status: str = "",
+    conn: Any | None = None,
 ) -> list[RegistroEncontro]:
     """Lista registros de encontro pelos filtros informados."""
     sql = f"SELECT {COLUNAS} FROM RegistroEncontro WHERE 1 = 1"
@@ -38,8 +41,8 @@ def listar(
 
     sql += " ORDER BY id_registro"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, tuple(parametros))
             return [
@@ -49,12 +52,14 @@ def listar(
             cursor.close()
 
 
-def buscar_por_id(id_registro: int) -> RegistroEncontro | None:
+def buscar_por_id(
+    id_registro: int, conn: Any | None = None
+) -> RegistroEncontro | None:
     """Busca um registro de encontro pela chave primária."""
     sql = f"SELECT {COLUNAS} FROM RegistroEncontro WHERE id_registro = %s"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, (id_registro,))
             linha = cursor.fetchone()
@@ -63,7 +68,23 @@ def buscar_por_id(id_registro: int) -> RegistroEncontro | None:
             cursor.close()
 
 
-def inserir(registro: RegistroEncontro) -> int:
+def buscar_para_atualizar(
+    id_registro: int, conn: Any
+) -> RegistroEncontro | None:
+    """Bloqueia o encontro com FOR UPDATE dentro da transação informada."""
+    sql = f"SELECT {COLUNAS} FROM RegistroEncontro WHERE id_registro = %s FOR UPDATE"
+
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
+        try:
+            cursor.execute(sql, (id_registro,))
+            linha = cursor.fetchone()
+            return RegistroEncontro.from_row(linha) if linha else None
+        finally:
+            cursor.close()
+
+
+def inserir(registro: RegistroEncontro, conn: Any | None = None) -> int:
     """Insere um encontro; data_hora_entrega usa o DEFAULT do banco."""
     sql = (
         "INSERT INTO RegistroEncontro "
@@ -80,8 +101,8 @@ def inserir(registro: RegistroEncontro) -> int:
         registro.status,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return int(cursor.lastrowid or 0)
@@ -89,7 +110,7 @@ def inserir(registro: RegistroEncontro) -> int:
             cursor.close()
 
 
-def atualizar(registro: RegistroEncontro) -> bool:
+def atualizar(registro: RegistroEncontro, conn: Any | None = None) -> bool:
     """Atualiza um encontro; não altera data_hora_entrega."""
     sql = (
         "UPDATE RegistroEncontro SET id_objeto = %s, "
@@ -107,8 +128,8 @@ def atualizar(registro: RegistroEncontro) -> bool:
         registro.id_registro,
     )
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, valores)
             return cursor.rowcount > 0
@@ -116,12 +137,12 @@ def atualizar(registro: RegistroEncontro) -> bool:
             cursor.close()
 
 
-def excluir(id_registro: int) -> bool:
+def excluir(id_registro: int, conn: Any | None = None) -> bool:
     """Exclui um encontro. FKs com RESTRICT podem impedir."""
     sql = "DELETE FROM RegistroEncontro WHERE id_registro = %s"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor()
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
         try:
             cursor.execute(sql, (id_registro,))
             return cursor.rowcount > 0

@@ -1,5 +1,7 @@
 """Persistência de Reivindicacao: SQL parametrizado, sem regras de tela."""
 
+from typing import Any
+
 from database import conexao
 from models.reivindicacao import Reivindicacao
 
@@ -14,6 +16,7 @@ def listar(
     id_usuario_reclamante: int | None = None,
     id_perda: int | None = None,
     status_analise: str = "",
+    conn: Any | None = None,
 ) -> list[Reivindicacao]:
     """Lista reivindicações pelos filtros informados."""
     sql = f"SELECT {COLUNAS} FROM Reivindicacao WHERE 1 = 1"
@@ -34,8 +37,8 @@ def listar(
 
     sql += " ORDER BY id_reivindicacao"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, tuple(parametros))
             return [
@@ -45,12 +48,61 @@ def listar(
             cursor.close()
 
 
-def buscar_por_id(id_reivindicacao: int) -> Reivindicacao | None:
+def contar_dependencias(
+    id_registro: int | None = None,
+    id_perda: int | None = None,
+    conn: Any | None = None,
+) -> dict[str, int]:
+    """Conta Atendimento e Devolucao ligados ao encontro/perda informado."""
+    condicao = "r.id_registro = %s" if id_registro is not None else "r.id_perda = %s"
+    valor = id_registro if id_registro is not None else id_perda
+    sql = (
+        "SELECT "
+        "(SELECT COUNT(*) FROM Atendimento a "
+        " JOIN Reivindicacao r ON r.id_reivindicacao = a.id_reivindicacao "
+        f" WHERE {condicao}) AS atendimentos, "
+        "(SELECT COUNT(*) FROM Devolucao d "
+        " JOIN Reivindicacao r ON r.id_reivindicacao = d.id_reivindicacao "
+        f" WHERE {condicao}) AS devolucoes"
+    )
+
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
+        try:
+            cursor.execute(sql, (valor, valor))
+            linha = cursor.fetchone() or {}
+            return {
+                "atendimentos": int(linha.get("atendimentos") or 0),
+                "devolucoes": int(linha.get("devolucoes") or 0),
+            }
+        finally:
+            cursor.close()
+
+
+def buscar_por_id(
+    id_reivindicacao: int, conn: Any | None = None
+) -> Reivindicacao | None:
     """Busca uma reivindicação pela chave primária."""
     sql = f"SELECT {COLUNAS} FROM Reivindicacao WHERE id_reivindicacao = %s"
 
-    with conexao.conectar() as conn:
-        cursor = conn.cursor(dictionary=True)
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
+        try:
+            cursor.execute(sql, (id_reivindicacao,))
+            linha = cursor.fetchone()
+            return Reivindicacao.from_row(linha) if linha else None
+        finally:
+            cursor.close()
+
+
+def buscar_para_atualizar(
+    id_reivindicacao: int, conn: Any
+) -> Reivindicacao | None:
+    """Bloqueia a reivindicação com FOR UPDATE dentro da transação informada."""
+    sql = f"SELECT {COLUNAS} FROM Reivindicacao WHERE id_reivindicacao = %s FOR UPDATE"
+
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor(dictionary=True)
         try:
             cursor.execute(sql, (id_reivindicacao,))
             linha = cursor.fetchone()

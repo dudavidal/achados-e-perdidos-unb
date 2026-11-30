@@ -45,11 +45,13 @@ def executar(acao, funcao, *args):
     return None
 
 
-def mostrar(linhas: list[dict], colunas: list[str], mensagem: str) -> None:
+def mostrar(
+    linhas: list[dict], colunas: list[str], mensagem: str, alt: str = "Resultados da consulta"
+) -> None:
     if not linhas:
         ui.tabela_vazia(colunas, mensagem)
         return
-    st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch")
+    st.dataframe(pd.DataFrame(linhas), hide_index=True, width="stretch", alt=alt)
     st.caption(f"{len(linhas)} registro(s) encontrado(s).")
 
 
@@ -85,6 +87,63 @@ def opcoes_anexos():
     return [(anexo.id_anexo, anexo.nome_arquivo) for anexo in anexo_service.listar()]
 
 
+def montar_resultados(filtros, status_analise=""):
+    """Monta as quatro tabelas de resultado a partir dos filtros informados."""
+    objetos = executar("consultar os objetos", objeto_service.listar, filtros) or []
+    encontros = executar("consultar os encontros", encontro_service.listar, filtros) or []
+    perdas = executar("consultar as perdas", perda_service.listar, filtros) or []
+    reivindicacoes = executar(
+        "consultar as reivindicações", reivindicacao_service.listar, status_analise
+    ) or []
+    return {
+        "objetos": [
+            {
+                "ID": objeto.id_objeto,
+                "Título": objeto.titulo,
+                "Descrição": ui.previa_descricao(objeto.descricao),
+                "Categoria": objeto.id_categoria,
+                "Marca": objeto.marca or "",
+                "Cor": objeto.cor or "",
+                "Status": objeto.status,
+                "Cadastro": objeto.data_cadastro,
+            }
+            for objeto in objetos
+        ],
+        "encontros": [
+            {
+                "ID": registro.id_registro,
+                "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                "Posto": registro.id_posto,
+                "Quem encontrou": str(registro.id_usuario_encontrou or "Anônimo"),
+                "Recebeu": registro.id_funcionario_recebeu,
+                "Status": registro.status,
+            }
+            for registro, objeto in encontros
+        ],
+        "perdas": [
+            {
+                "ID": perda.id_perda,
+                "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
+                "Local": perda.id_local,
+                "Usuário": perda.id_usuario,
+                "Data da perda": perda.data_perda,
+                "Status": perda.status,
+            }
+            for perda, objeto in perdas
+        ],
+        "reivindicacoes": [
+            {
+                "ID": reivindicacao.id_reivindicacao,
+                "Objeto": reivindicacao.id_registro,
+                "Reclamante": reivindicacao.id_usuario_reclamante,
+                "Solicitação": reivindicacao.data_solicitacao,
+                "Análise": reivindicacao.status_analise,
+            }
+            for reivindicacao in reivindicacoes
+        ],
+    }
+
+
 ui.cabecalho(TITULO, DESCRICAO)
 
 aba_consultas, aba_historico, aba_anexos, aba_relatorios = st.tabs(
@@ -97,7 +156,7 @@ with aba_consultas:
         col_termo, col_categoria, col_status, col_analise = st.columns(4)
         with col_termo:
             termo = st.text_input(
-                "Termo no título", type="search",
+                "Termo no título ou descrição", type="search",
                 icon=":material/search:", key="consulta_termo",
             )
         with col_categoria:
@@ -128,78 +187,67 @@ with aba_consultas:
 
     filtros = {
         "titulo": termo,
+        "descricao": termo,
         "id_categoria": "" if id_categoria is None else id_categoria,
         "status": "" if status == "Todos" else status,
         "data_inicial": data_inicial,
         "data_final": data_final,
     }
 
+    # A tela começa mostrando todos os objetos; os filtros são aplicados ao
+    # clicar em Consultar.
+    if "consulta_resultados" not in st.session_state:
+        st.session_state["consulta_resultados"] = montar_resultados(
+            {
+                "titulo": "",
+                "descricao": "",
+                "id_categoria": "",
+                "status": "",
+                "data_inicial": None,
+                "data_final": None,
+            }
+        )
+
     if consultar:
-        objetos = executar("consultar os objetos", objeto_service.listar, filtros) or []
-        encontros = executar("consultar os encontros", encontro_service.listar, filtros) or []
-        perdas = executar("consultar as perdas", perda_service.listar, filtros) or []
         status_analise = "" if analise == "Todos" else analise
-        reivindicacoes = executar(
-            "consultar as reivindicações",
-            reivindicacao_service.listar,
-            status_analise,
-        ) or []
-        st.session_state["consulta_resultados"] = {
-            "objetos": [
-                {
-                    "ID": objeto.id_objeto,
-                    "Título": objeto.titulo,
-                    "Categoria": objeto.id_categoria,
-                    "Marca": objeto.marca or "",
-                    "Cor": objeto.cor or "",
-                    "Status": objeto.status,
-                    "Cadastro": objeto.data_cadastro,
-                }
-                for objeto in objetos
-            ],
-            "encontros": [
-                {
-                    "ID": registro.id_registro,
-                    "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
-                    "Posto": registro.id_posto,
-                    "Quem encontrou": str(registro.id_usuario_encontrou or "Anônimo"),
-                    "Recebeu": registro.id_funcionario_recebeu,
-                    "Status": registro.status,
-                }
-                for registro, objeto in encontros
-            ],
-            "perdas": [
-                {
-                    "ID": perda.id_perda,
-                    "Objeto": f"{objeto.id_objeto} · {objeto.titulo}",
-                    "Local": perda.id_local,
-                    "Usuário": perda.id_usuario,
-                    "Data da perda": perda.data_perda,
-                    "Status": perda.status,
-                }
-                for perda, objeto in perdas
-            ],
-            "reivindicacoes": [
-                {
-                    "ID": reivindicacao.id_reivindicacao,
-                    "Objeto": reivindicacao.id_registro,
-                    "Reclamante": reivindicacao.id_usuario_reclamante,
-                    "Solicitação": reivindicacao.data_solicitacao,
-                    "Análise": reivindicacao.status_analise,
-                }
-                for reivindicacao in reivindicacoes
-            ],
-        }
+        st.session_state["consulta_resultados"] = montar_resultados(
+            filtros, status_analise
+        )
 
     resultados = st.session_state.get("consulta_resultados", {})
 
     with ui.cartao("resultado_objetos"):
         st.subheader("Objetos", anchor=False)
+        st.caption("Todos os objetos cadastrados; use os filtros acima para reduzir a lista.")
         mostrar(
             resultados.get("objetos", []),
-            ["ID", "Título", "Categoria", "Marca", "Cor", "Status", "Cadastro"],
+            ["ID", "Título", "Descrição", "Categoria", "Marca", "Cor", "Status", "Cadastro"],
             "Nenhum objeto encontrado com esses filtros.",
+            alt="Objetos encontrados na consulta",
         )
+
+    with ui.cartao("detalhes_objeto_consulta"):
+        st.subheader("Detalhes do objeto", anchor=False)
+        objetos_resultado = resultados.get("objetos", [])
+        opcoes_objetos_resultado = [
+            (linha["ID"], f"{linha['Título']} · {linha['ID']}")
+            for linha in objetos_resultado
+        ]
+        id_detalhe = ui_crud.seletor(
+            "Objeto",
+            opcoes_objetos_resultado,
+            "consulta_detalhe_objeto",
+            "— Selecione um objeto —",
+        )
+        if id_detalhe is None:
+            st.caption("Selecione um objeto para ver a descrição completa.")
+        else:
+            objeto = executar("carregar o objeto", objeto_service.buscar, id_detalhe)
+            if objeto is not None:
+                fotos = executar(
+                    "consultar as fotos", objeto_service.listar_fotos, id_detalhe
+                ) or []
+                ui.detalhes_objeto(objeto, fotos, chave="consulta_detalhes_objeto")
 
     with ui.cartao("resultado_encontros"):
         st.subheader("Encontros", anchor=False)

@@ -1,5 +1,7 @@
 """Persistência de HistoricoStatus: SQL parametrizado, sem regras de tela."""
 
+from typing import Any
+
 from database import conexao
 from models.historico_status import HistoricoStatus
 
@@ -37,6 +39,19 @@ def listar(
             return [
                 HistoricoStatus.from_row(linha) for linha in cursor.fetchall()
             ]
+        finally:
+            cursor.close()
+
+
+def contar(id_registro: int, conn: Any | None = None) -> int:
+    """Conta alterações de status já registradas para o encontro informado."""
+    sql = "SELECT COUNT(*) FROM HistoricoStatus WHERE id_registro = %s"
+
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
+        try:
+            cursor.execute(sql, (id_registro,))
+            return int(cursor.fetchone()[0] or 0)
         finally:
             cursor.close()
 

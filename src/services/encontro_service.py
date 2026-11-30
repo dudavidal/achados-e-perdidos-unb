@@ -1,8 +1,14 @@
 """Regras do registro de objeto encontrado (cria Objeto + RegistroEncontro)."""
 
+from database import conexao
 from models.registro_encontro import RegistroEncontro
 from repositories import encontro_repository as repositorio
-from repositories import historico_status_repository, objeto_repository
+from repositories import (
+    anexo_repository,
+    historico_status_repository,
+    objeto_repository,
+)
+from services import exclusao_registro_service, objeto_service
 from services.comum import (
     a_partir_de,
     exigir,
@@ -12,19 +18,18 @@ from services.comum import (
     texto,
     validar_id,
 )
-from services.objeto_service import montar_objeto
 
 NAO_ENCONTRADO = "Nenhum registro de encontro encontrado com esse ID."
 
 
 def registrar(dados):
-    """Valida tudo e cria o Objeto e depois o RegistroEncontro que aponta para ele.
+    """Cria Objeto + RegistroEncontro (+ foto opcional) numa única transação.
 
-    Operação sobre duas tabelas relacionadas: o id gerado para o Objeto vira a
-    FK do registro. Na entrega anônima, quem encontrou fica NULL.
+    O id gerado para o Objeto vira a FK do registro. Na entrega anônima, quem
+    encontrou fica NULL. Qualquer falha reverte tudo, sem objeto órfão.
     Devolve (id_objeto, id_registro).
     """
-    objeto = montar_objeto({**dados, "status": "Encontrado"})
+    objeto = objeto_service.montar_objeto({**dados, "status": "Encontrado"})
     id_encontrou = None
     if not dados.get("anonimo"):
         id_encontrou = validar_id(dados.get("id_usuario_encontrou"), "ID de quem encontrou")
@@ -38,16 +43,25 @@ def registrar(dados):
             texto(dados, "local_exato_encontrado"), "Local exato", 150
         ),
     )
+    anexo = (
+        objeto_service.montar_anexo(dados.get("foto"))
+        if dados.get("foto") is not None
+        else None
+    )
 
-    registro.id_objeto = objeto_repository.inserir(objeto)
-    try:
-        return registro.id_objeto, repositorio.inserir(registro)
-    except Exception:
-        # Cada repositório usa a própria conexão, então não é uma transação só.
-        # Se o registro falhar (ex.: posto inexistente), apaga o objeto recém-criado
-        # para ele não ficar sobrando sem registro.
-        objeto_repository.excluir(registro.id_objeto)
-        raise
+    with conexao.transacao() as conn:
+        objeto, reaproveitado = objeto_service.preparar_objeto(objeto, conn=conn)
+        if reaproveitado:
+            objeto_repository.atualizar(objeto, conn=conn)
+            id_objeto = objeto.id_objeto
+        else:
+            id_objeto = objeto_repository.inserir(objeto, conn=conn)
+        registro.id_objeto = id_objeto
+        id_registro = repositorio.inserir(registro, conn=conn)
+        if anexo is not None:
+            anexo.id_objeto = id_objeto
+            anexo_repository.inserir(anexo, conn=conn)
+    return id_objeto, id_registro
 
 
 def listar(filtros):
@@ -58,7 +72,9 @@ def listar(filtros):
     objetos = {
         objeto.id_objeto: objeto
         for objeto in objeto_repository.listar(
-            titulo=texto(filtros, "titulo"), status=texto(filtros, "status")
+            titulo=texto(filtros, "titulo"),
+            descricao=texto(filtros, "descricao"),
+            status=texto(filtros, "status"),
         )
     }
     return [
@@ -111,9 +127,8 @@ def atualizar(id_registro, dados):
 
 
 def excluir(id_registro):
-    """Exclui o encontro; FKs com RESTRICT podem impedir (erro 1451)."""
-    id_validado = validar_id(id_registro, "ID do registro de encontro")
-    return exigir(repositorio.excluir(id_validado), NAO_ENCONTRADO)
+    """Exclui encontro, objeto e anexos numa transação, se não houver dependências."""
+    return exclusao_registro_service.excluir_encontro(id_registro)
 
 
 def listar_historico(id_registro):

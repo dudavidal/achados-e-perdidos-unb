@@ -32,7 +32,7 @@ class Campo:
 
     chave: str
     rotulo: str
-    tipo: str = "texto"  # texto, area, opcoes, data, booleano, fixo, titulo, divisor
+    tipo: str = "texto"  # texto, area, opcoes, data, booleano, arquivo, titulo, divisor
     obrigatorio: bool = False
     opcoes: Opcoes | None = None
     permitir_vazio: bool = False
@@ -55,11 +55,16 @@ class Filtro:
 
 @dataclass
 class Registro:
-    """Linha da tabela: ``id`` é a PK usada internamente."""
+    """Linha da tabela: ``id`` é a PK usada internamente.
+
+    ``dados`` contém só o que aparece na tabela (com prévias curtas);
+    ``detalhes`` guarda o texto completo usado na busca e no expander.
+    """
 
     id: Any
     dados: dict[str, Any]
     brutos: dict[str, Any] = field(default_factory=dict)
+    detalhes: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -72,6 +77,8 @@ class ConfigCRUD:
     campos_criar: list[Campo]
     campos_editar: list[Campo]
     servico: Any | None = None
+    permitir_criar: bool = True
+    detalhes_extras: Callable[[Registro], None] | None = None
     listar: Callable[[], list[Registro]] | None = None
     buscar: Callable[[Any], Any] | None = None
     criar: Callable[[dict], Any] | None = None
@@ -82,6 +89,7 @@ class ConfigCRUD:
     rotulo_registro: str = "registro"
     mensagem_vazia: str = "Nenhum registro encontrado."
     aviso_exclusao: str = ""
+    descrever_exclusao: Callable[[Any], str] | None = None
     placeholder_busca: str = "Pesquise por nome, descrição ou status"
 
 
@@ -126,6 +134,8 @@ def _avisar(cfg: ConfigCRUD, mensagem: str, tipo: str = "ok") -> None:
 def _abrir_dialogo(
     cfg: ConfigCRUD, acao: str, registro_id: Any = None, descricao: str = ""
 ) -> None:
+    if acao == "excluir":
+        st.session_state.pop(_chave_estado(cfg, "confirmacao"), None)
     st.session_state[_chave_estado(cfg, "dialogo")] = (acao, registro_id, descricao)
 
 
@@ -183,9 +193,14 @@ def _filtrar(
     termo = (termo or "").strip().lower()
     selecionados: list[Registro] = []
     for registro in registros:
-        if termo and termo not in " | ".join(
-            str(valor) for valor in registro.dados.values()
-        ).lower():
+        # Busca no texto cheio (detalhes/brutos), não na prévia truncada da tabela.
+        texto = " | ".join(
+            str(valor)
+            for bloco in (registro.dados, registro.detalhes, registro.brutos)
+            for valor in bloco.values()
+            if valor is not None
+        ).lower()
+        if termo and termo not in texto:
             continue
         if any(
             chave in registro.brutos
@@ -232,6 +247,13 @@ def _renderizar_campo(campo: Campo, atual: dict[str, Any] | None, prefixo: str) 
         st.date_input(rotulo, value=valor if isinstance(valor, date) else None, key=chave)
     elif campo.tipo == "booleano":
         st.checkbox(campo.rotulo, value=bool(valor), help=campo.ajuda, key=chave)
+    elif campo.tipo == "arquivo":
+        st.file_uploader(
+            rotulo,
+            type=["png", "jpg", "jpeg", "webp"],
+            help=campo.ajuda,
+            key=chave,
+        )
     elif campo.tipo == "opcoes":
         itens, rotulos = _normalizar_opcoes(_resolver_opcoes(campo.opcoes))
         if campo.permitir_vazio:
@@ -271,6 +293,10 @@ def _montar_payload(campos: list[Campo], atual: dict[str, Any] | None, prefixo: 
             payload[campo.chave] = _valor_inicial(campo, atual)
             continue
         valor = st.session_state.get(f"{prefixo}_{campo.chave}")
+        if campo.tipo == "arquivo":
+            # UploadedFile (ou None) precisa chegar intacto ao service.
+            payload[campo.chave] = valor
+            continue
         if campo.tipo == "data" and isinstance(valor, (tuple, list)):
             valor = valor[0] if valor else None
         if campo.tipo == "opcoes" and valor is None:
@@ -371,8 +397,25 @@ def dialogo_excluir(cfg: ConfigCRUD, registro_id: Any, descricao: str) -> None:
     st.write(f"Você está prestes a excluir **{descricao}**.")
     if cfg.aviso_exclusao:
         st.caption(cfg.aviso_exclusao)
+
+    detalhes = ""
+    bloqueado = False
+    if cfg.descrever_exclusao is not None:
+        try:
+            detalhes = cfg.descrever_exclusao(registro_id)
+        except ValueError as erro:
+            st.warning(str(erro))
+            bloqueado = True
+        except Exception as erro:
+            st.error(f"Não foi possível validar a exclusão: {mensagem_erro_banco(erro)}")
+            bloqueado = True
+        if detalhes:
+            st.info(detalhes)
+
     confirmado = st.checkbox(
-        "Confirmo a exclusão deste registro", key=_chave_estado(cfg, "confirmacao")
+        "Confirmo a exclusão deste registro",
+        key=_chave_estado(cfg, "confirmacao"),
+        disabled=bloqueado,
     )
     col_excluir, col_cancelar = st.columns(2)
     with col_excluir:
@@ -380,7 +423,7 @@ def dialogo_excluir(cfg: ConfigCRUD, registro_id: Any, descricao: str) -> None:
             "Excluir",
             type="primary",
             icon=":material/delete:",
-            disabled=not confirmado,
+            disabled=bloqueado or not confirmado,
             width="stretch",
         )
     with col_cancelar:
@@ -441,11 +484,15 @@ def crud(cfg: ConfigCRUD) -> None:
             f"{len(visiveis)} de {len(registros)} registro(s) — "
             "selecione uma linha para editar ou excluir."
         )
-        novo = st.button(
-            "Cadastrar",
-            type="primary",
-            icon=":material/add:",
-            key=_chave_estado(cfg, "novo"),
+        novo = (
+            st.button(
+                "Cadastrar",
+                type="primary",
+                icon=":material/add:",
+                key=_chave_estado(cfg, "novo"),
+            )
+            if cfg.permitir_criar
+            else False
         )
 
         selecionado = None
@@ -457,11 +504,26 @@ def crud(cfg: ConfigCRUD) -> None:
                 on_select="rerun",
                 selection_mode="single-row",
                 key=f"selecao_{cfg.chave}",
+                alt=f"Tabela de {cfg.titulo.lower()}",
             )
             linhas = estado.selection.rows
             if linhas:
                 selecionado = visiveis[linhas[0]]
                 st.info(f"Selecionado: **{selecionado.dados.get(cfg.colunas[0])}**")
+                if selecionado.detalhes or cfg.detalhes_extras is not None:
+                    with st.expander("Detalhes do registro", key=f"detalhes_{cfg.chave}"):
+                        if selecionado.detalhes:
+                            st.table(
+                                {
+                                    chave: ("Sem informação." if valor in (None, "") else str(valor))
+                                    for chave, valor in selecionado.detalhes.items()
+                                },
+                                border="horizontal",
+                                width="content",
+                                alt="Detalhes completos do registro selecionado",
+                            )
+                        if cfg.detalhes_extras is not None:
+                            cfg.detalhes_extras(selecionado)
             else:
                 st.caption("Clique em uma linha da tabela para habilitar as ações.")
         else:
