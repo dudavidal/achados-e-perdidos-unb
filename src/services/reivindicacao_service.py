@@ -63,8 +63,8 @@ def validar_objeto_para_reivindicacao(id_registro):
     return encontro, objeto
 
 
-def validar_perda_vinculada(id_perda, id_usuario, permitir_resolvida=False):
-    """Exige que a perda pertença ao solicitante e não esteja solucionada."""
+def validar_perda_vinculada(id_perda, id_usuario, _permitir_resolvida=False):
+    """Exige que a perda pertença ao solicitante e esteja ativa."""
     if not id_perda:
         return None
     id_validado = validar_id(id_perda, "ID da perda vinculada")
@@ -73,10 +73,9 @@ def validar_perda_vinculada(id_perda, id_usuario, permitir_resolvida=False):
         raise ValueError("Nenhuma perda encontrada com esse ID.")
     if perda.id_usuario != id_usuario:
         raise ValueError("A perda vinculada deve pertencer ao solicitante.")
-    if not permitir_resolvida and perda.status in PERDAS_RESOLVIDAS:
+    if perda.status != "Ativo":
         raise ValueError(
-            "Esta perda já foi solucionada e não pode ser vinculada a uma "
-            "nova reivindicação."
+            "A perda vinculada deve estar ativa e pertencer ao solicitante."
         )
     return perda
 
@@ -275,11 +274,7 @@ def atualizar(id_reivindicacao, dados):
     # de um objeto já devolvido continua possível para fins de histórico.
     if id_registro != atual.id_registro:
         validar_objeto_para_reivindicacao(id_registro)
-    validar_perda_vinculada(
-        id_perda_validado,
-        id_usuario,
-        permitir_resolvida=id_perda_validado == atual.id_perda,
-    )
+    validar_perda_vinculada(id_perda_validado, id_usuario)
 
     reivindicacao = Reivindicacao(
         id_reivindicacao=id_validado,

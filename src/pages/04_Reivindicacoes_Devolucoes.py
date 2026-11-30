@@ -99,9 +99,16 @@ def id_reclamante_formulario():
 
 
 def opcoes_perdas():
-    """Perdas do reclamante que ainda não foram solucionadas."""
+    """Perdas ativas do reclamante selecionado no formulário."""
     id_usuario = id_reclamante_formulario()
-    perdas = reivindicacao_service.listar_perdas_disponiveis(id_usuario)
+    if id_usuario is None:
+        return []
+
+    try:
+        perdas = reivindicacao_service.listar_perdas_disponiveis(id_usuario)
+    except Exception:
+        return []
+
     objetos = {
         objeto.id_objeto: objeto for objeto in objeto_service.listar({})
     }
@@ -113,27 +120,6 @@ def opcoes_perdas():
         for perda in perdas
     ]
 
-    # Ao editar um pedido antigo, mantém a perda já vinculada visível mesmo que
-    # ela tenha sido solucionada depois; assim o formulário não a apaga sozinho.
-    aberto = st.session_state.get(DIALOGO_REIVINDICACOES)
-    if aberto and aberto[0] == "editar":
-        try:
-            atual = reivindicacao_service.buscar(aberto[1])
-            ids = {id_perda for id_perda, _ in opcoes}
-            if (
-                atual.id_perda
-                and atual.id_usuario_reclamante == id_usuario
-                and atual.id_perda not in ids
-            ):
-                perda = perda_service.buscar(atual.id_perda)
-                objeto = objetos.get(perda.id_objeto)
-                rotulo = (
-                    f"{objeto.titulo if objeto else 'Objeto ' + str(perda.id_objeto)}"
-                    f" · {perda.data_perda} · já vinculada"
-                )
-                opcoes.append((atual.id_perda, rotulo))
-        except (ValueError, IndexError, TypeError):
-            pass
     return opcoes
 
 
@@ -275,11 +261,7 @@ def atualizar_validado(id_reivindicacao, dados):
     )
     id_perda = dados.get("id_perda")
     if id_perda not in (None, ""):
-        reivindicacao_service.validar_perda_vinculada(
-            id_perda,
-            id_usuario,
-            permitir_resolvida=str(id_perda) == str(atual.id_perda),
-        )
+        reivindicacao_service.validar_perda_vinculada(id_perda, id_usuario)
     return reivindicacao_service.atualizar(id_reivindicacao, dados)
 
 
@@ -306,12 +288,14 @@ campos_reivindicacao = [
     ),
     ui_crud.Campo(
         "id_usuario_reclamante", "Reclamante", tipo="opcoes", obrigatorio=True,
-        opcoes=opcoes_usuarios,
+        opcoes=opcoes_usuarios, fora_formulario=True,
     ),
     ui_crud.Campo(
         "id_perda", "Perda vinculada (opcional)", tipo="opcoes",
         opcoes=opcoes_perdas, permitir_vazio=True,
-        ajuda="Só aparecem perdas do reclamante que ainda não foram solucionadas.",
+        ajuda="Só aparecem perdas ativas do usuário selecionado.",
+        limpar_quando=("id_usuario_reclamante", None),
+        mensagem_sem_opcoes="Nenhum registro de perda disponível para este usuário",
     ),
     ui_crud.Campo(
         "descricao_comprovacao", "Descrição da comprovação", tipo="area",

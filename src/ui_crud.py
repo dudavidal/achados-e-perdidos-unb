@@ -41,6 +41,8 @@ class Campo:
     oculto: bool = False
     valor_fixo: Any = None
     limpar_quando: tuple[str, Any] | None = None
+    fora_formulario: bool = False
+    mensagem_sem_opcoes: str | None = None
 
 
 @dataclass
@@ -261,9 +263,19 @@ def _renderizar_campo(campo: Campo, atual: dict[str, Any] | None, prefixo: str) 
         else:
             opcoes = itens
         if not opcoes:
-            st.warning(f"Nenhuma opção disponível para {campo.rotulo.lower()}.")
-            return
-        indice = opcoes.index(valor) if valor in opcoes else 0
+            if campo.permitir_vazio:
+                mensagem = campo.mensagem_sem_opcoes or (
+                    f"Nenhuma opção disponível para {campo.rotulo.lower()}."
+                )
+                st.caption(mensagem)
+                opcoes = [None]
+            else:
+                st.warning(f"Nenhuma opção disponível para {campo.rotulo.lower()}.")
+                return
+        if valor not in opcoes:
+            valor = None if campo.permitir_vazio else opcoes[0]
+            st.session_state[chave] = valor
+        indice = opcoes.index(valor)
         st.selectbox(
             rotulo,
             opcoes,
@@ -343,8 +355,13 @@ def _formulario(cfg: ConfigCRUD, registro_id: Any) -> None:
             "os dados atuais já estão preenchidos."
         )
 
+    campos_fora = [campo for campo in campos if campo.fora_formulario and not campo.oculto]
+    campos_form = [campo for campo in campos if not campo.fora_formulario or campo.oculto]
+    for campo in campos_fora:
+        _renderizar_campo(campo, atual, prefixo)
+
     with st.form(prefixo):
-        for campo in campos:
+        for campo in campos_form:
             _renderizar_campo(campo, atual, prefixo)
         col_salvar, col_cancelar = st.columns([2, 1])
         with col_salvar:
