@@ -1,7 +1,6 @@
-"""Consultas, histórico de status e relatórios ligados ao MySQL.
+"""Consultas, histórico de status e anexos ligados ao MySQL.
 
-Mantém as consultas Q1–Q10 de sql/05_dados.sql, agora com seletores por nome
-em vez de campos de ID.
+Os filtros usam nomes e descrições, sem exigir IDs digitados.
 """
 
 from pathlib import Path
@@ -19,7 +18,6 @@ import ui_crud
 from services import (
     anexo_service,
     categoria_service,
-    consulta_service,
     devolucao_service,
     encontro_service,
     objeto_service,
@@ -30,8 +28,8 @@ from services.comum import mensagem_erro_banco
 
 TITULO = "Consultas"
 DESCRICAO = (
-    "Filtre registros, acompanhe o histórico de status e gere relatórios a "
-    "partir dos dados armazenados no banco."
+    "Filtre registros, acompanhe o histórico de status e consulte os anexos "
+    "armazenados no banco."
 )
 
 
@@ -146,8 +144,8 @@ def montar_resultados(filtros, status_analise=""):
 
 ui.cabecalho(TITULO, DESCRICAO)
 
-aba_consultas, aba_historico, aba_anexos, aba_relatorios = st.tabs(
-    ["Consultas", "Histórico de status", "Anexos", "Relatórios"]
+aba_consultas, aba_historico, aba_anexos = st.tabs(
+    ["Consultas", "Histórico de status", "Anexos"]
 )
 
 with aba_consultas:
@@ -359,56 +357,3 @@ with aba_anexos:
             anexo = executar("carregar o anexo", anexo_service.buscar, id_anexo)
             if anexo is not None:
                 ui.visualizar_anexo(anexo, key_prefix="consultas_anexo")
-
-with aba_relatorios:
-    with ui.cartao("gerar_relatorio"):
-        st.subheader("Relatórios", anchor=False)
-        st.caption("Consultas Q1 a Q10 do script de dados, executadas no banco.")
-        tipo = st.selectbox(
-            "Tipo de relatório",
-            consulta_service.tipos_relatorio(),
-            key="relatorio_tipo",
-        )
-        col_inicial, col_final, col_botao = st.columns([1, 1, 1])
-        with col_inicial:
-            st.date_input("De", value=None, key="relatorio_inicial")
-        with col_final:
-            st.date_input("Até", value=None, key="relatorio_final")
-        with col_botao:
-            st.write("")
-            if st.button(
-                "Gerar relatório",
-                icon=":material/bar_chart:",
-                type="primary",
-                width="stretch",
-                key="relatorio_gerar",
-            ):
-                linhas = executar("gerar o relatório", consulta_service.relatorio, tipo)
-                if linhas is not None:
-                    st.session_state["relatorio_gerado"] = {"tipo": tipo, "linhas": linhas}
-
-        gerado = st.session_state.get("relatorio_gerado")
-        if not gerado:
-            ui.tabela_vazia(["Indicador", "Quantidade", "Período"], "Nenhum relatório gerado.")
-        else:
-            st.caption(f"Relatório: {gerado['tipo']}")
-            linhas = gerado["linhas"]
-            dataframe = pd.DataFrame(linhas)
-            st.dataframe(dataframe, hide_index=True, width="stretch")
-            st.caption(f"{len(linhas)} linha(s) retornada(s).")
-
-            if tipo.startswith("Q7") and linhas:
-                problemas = sum(int(l.get("problemas") or 0) for l in linhas)
-                if problemas:
-                    st.error(f"Foram encontrados {problemas} problemas de integridade.")
-                else:
-                    st.success("Todas as verificações de integridade passaram.")
-
-            st.download_button(
-                "Exportar CSV",
-                data=dataframe.to_csv(index=False).encode("utf-8-sig"),
-                file_name="relatorio.csv",
-                mime="text/csv",
-                help="Baixa o relatório exibido acima.",
-                key="relatorio_exportar",
-            )
