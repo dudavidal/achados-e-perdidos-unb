@@ -30,6 +30,7 @@ AREAS = [
     ),
     ("pages/05_Cadastros_Auxiliares.py", "Cadastros auxiliares", ":material/category:", "auxiliares"),
     ("pages/06_Consultas.py", "Consultas", ":material/bar_chart:", "consultas"),
+    ("pages/07_Objetos_do_Banco.py", "Objetos do banco", ":material/storage:", "objetos_banco"),
 ]
 
 ui.cabecalho(TITULO, DESCRICAO)
