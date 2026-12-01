@@ -87,8 +87,8 @@ INSERT INTO `Categoria` (`id_categoria`, `nome_categoria`, `descricao`) VALUES
  (11, 'Oculos', 'Oculos de grau e de sol'),
  (12, 'Esportes e lazer', 'Bicicletas, lanternas e artigos esportivos');
 
--- 6. Objeto (30). Status segue os valores usados pela interface:
--- Registrado, Encontrado, Ativo, Em devolução e Devolvido.
+-- 6. Objeto (23). Status segue os valores usados pela interface:
+-- Encontrado, Ativo, Em devolução e Devolvido.
 INSERT INTO `Objeto` (`id_objeto`, `id_categoria`, `titulo`, `descricao`, `marca`, `cor`, `status`, `data_cadastro`) VALUES
  (1, 3, 'Mochila preta', 'Mochila com duas alcas e bolso frontal', 'Wenz', 'Preta', 'Devolvido', '2026-09-22 08:30:00'),
  (2, 1, 'Celular preto', 'Smartphone com tela trincada no canto', 'Motorola', 'Preto', 'Devolvido', '2026-09-23 09:10:00'),
@@ -105,21 +105,14 @@ INSERT INTO `Objeto` (`id_objeto`, `id_categoria`, `titulo`, `descricao`, `marca
  (13, 1, 'Notebook prata', 'Notebook com adesivo na tampa', 'Lenovo', 'Prata', 'Encontrado', '2026-10-04 14:35:00'),
  (14, 6, 'Relógio de pulso', 'Relogio analogico com pulseira de couro', 'Casio', 'Preto', 'Encontrado', '2026-10-05 09:40:00'),
  (15, 2, 'Livro de programação', 'Livro com dedicatoria na primeira pagina', NULL, 'Azul', 'Encontrado', '2026-10-06 15:55:00'),
- (16, 2, 'Caderno universitario', 'Caderno de 200 folhas com etiqueta', 'Moleskine', 'Preto', 'Registrado', '2026-10-20 10:00:00'),
- (17, 2, 'Caneta tinteiro', 'Caneta com tinta azul e tampa', 'Bic', 'Azul', 'Registrado', '2026-10-22 11:20:00'),
- (18, 1, 'Fone com fio', 'Fone de ouvido com conector P2', 'Philips', 'Preto', 'Registrado', '2026-10-24 13:40:00'),
- (19, 1, 'Tablet branco', 'Tablet com capa protetora', 'Samsung', 'Branco', 'Registrado', '2026-10-26 09:15:00'),
- (20, 3, 'Bolsa de lapis', 'Bolsa com varios compartimentos', NULL, 'Verde', 'Registrado', '2026-10-28 16:05:00'),
+ (16, 2, 'Caderno universitario', 'Caderno de 200 folhas com etiqueta', 'Moleskine', 'Preto', 'Encontrado', '2026-10-20 10:00:00'),
+ (17, 2, 'Caneta tinteiro', 'Caneta com tinta azul e tampa', 'Bic', 'Azul', 'Encontrado', '2026-10-22 11:20:00'),
+ (18, 1, 'Fone com fio', 'Fone de ouvido com conector P2', 'Philips', 'Preto', 'Encontrado', '2026-10-24 13:40:00'),
+ (19, 1, 'Tablet branco', 'Tablet com capa protetora', 'Samsung', 'Branco', 'Encontrado', '2026-10-26 09:15:00'),
+ (20, 3, 'Bolsa de lapis', 'Bolsa com varios compartimentos', NULL, 'Verde', 'Encontrado', '2026-10-28 16:05:00'),
  (21, 5, 'Bone azul', 'Bone com aba curta e logo bordado', 'Nike', 'Azul', 'Ativo', '2026-11-02 08:20:00'),
  (22, 5, 'Tenis branco', 'Tenis esportivo numero 39', 'Adidas', 'Branco', 'Ativo', '2026-11-04 10:45:00'),
- (23, 12, 'Bicicleta urbana', 'Bicicleta com cadeado preso no quadro', 'Caloi', 'Vermelho', 'Ativo', '2026-11-06 14:15:00'),
- (24, 7, 'Garrafa de vidro', 'Garrafa de vidro com tampa de cortica', NULL, 'Transparente', 'Registrado', '2026-11-12 09:30:00'),
- (25, 4, 'Chaveiro com pingente', 'Chaveiro com pingente de chave', NULL, 'Dourado', 'Registrado', '2026-11-14 11:50:00'),
- (26, 11, 'Oculos de sol', 'Oculos de sol com lente escura', 'Ray-Ban', 'Preto', 'Registrado', '2026-11-16 15:20:00'),
- (27, 3, 'Mochila cinza', 'Mochila com compartimento para notebook', 'Olympikus', 'Cinza', 'Registrado', '2026-11-18 08:55:00'),
- (28, 3, 'Capa de notebook', 'Capa acolchoada de 15 polegadas', NULL, 'Preta', 'Registrado', '2026-11-20 13:10:00'),
- (29, 12, 'Lanterna recarregavel', 'Lanterna de LED com carregador', 'Black&Decker', 'Amarela', 'Registrado', '2026-11-22 10:35:00'),
- (30, 2, 'Caderno de capa dura', 'Caderno com marcador e elastico', 'Moleskine', 'Vermelho', 'Registrado', '2026-11-25 16:40:00');
+ (23, 12, 'Bicicleta urbana', 'Bicicleta com cadeado preso no quadro', 'Caloi', 'Vermelho', 'Ativo', '2026-11-06 14:15:00');
 
 -- 7. RegistroEncontro (20): objetos 1 a 20, com entregas anonimas e identificadas.
 INSERT INTO `RegistroEncontro` (`id_registro`, `id_objeto`, `id_usuario_encontrou`, `id_posto`, `id_funcionario_recebeu`, `data_hora_entrega`, `local_exato_encontrado`, `status`) VALUES

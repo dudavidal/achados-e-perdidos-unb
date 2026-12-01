@@ -23,9 +23,8 @@ USE achados_e_perdidos;
 -- 1. Tabelas.
 SOURCE sql/01_schema.sql;
 
--- 2. Triggers antes dos dados: o trigger de RegistroEncontro sincroniza o
---    status dos objetos 16 a 20, que no arquivo de dados aparecem como
---    'Registrado' mas possuem encontro com status 'Encontrado'.
+-- 2. Triggers antes dos dados: o trigger de RegistroEncontro mantém o status
+--    do objeto alinhado ao status do encontro durante a carga.
 SOURCE sql/04_triggers.sql;
 
 -- 3. Dados de teste (com as tabelas vazias).
