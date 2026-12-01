@@ -14,7 +14,6 @@ from services.comum import (
     exigir,
     obrigatorio,
     opcional,
-    salvar_alteracao,
     texto,
     validar_id,
 )
@@ -111,6 +110,7 @@ def atualizar(id_registro, dados):
         else validar_id(dados.get("id_usuario_encontrou"), "ID de quem encontrou")
     )
 
+    novo_status = obrigatorio(texto(dados, "status"), "Status", 30)
     registro = RegistroEncontro(
         id_registro=id_validado,
         id_objeto=atual.id_objeto,
@@ -122,9 +122,33 @@ def atualizar(id_registro, dados):
         local_exato_encontrado=opcional(
             texto(dados, "local_exato_encontrado"), "Local exato", 150
         ),
-        status=obrigatorio(texto(dados, "status"), "Status", 30),
+        status=novo_status,
     )
-    return salvar_alteracao(repositorio, registro, id_validado, NAO_ENCONTRADO)
+
+    # A edição dos demais campos e a troca de status ficam na mesma transação.
+    with conexao.transacao() as conn:
+        atual_travado = repositorio.buscar_para_atualizar(id_validado, conn=conn)
+        if atual_travado is None:
+            raise ValueError(NAO_ENCONTRADO)
+
+        status_mudou = novo_status != atual_travado.status
+        if status_mudou:
+            # Grava os demais campos mantendo o status antigo. Assim o trigger
+            # não cria histórico sem funcionário antes do procedure.
+            registro.status = atual_travado.status
+
+        repositorio.atualizar(registro, conn=conn)
+
+        if status_mudou:
+            repositorio.atualizar_status(
+                conn,
+                id_validado,
+                novo_status,
+                registro.id_funcionario_recebeu,
+            )
+
+        registro.status = novo_status
+        return registro
 
 
 def excluir(id_registro):

@@ -117,10 +117,11 @@ def registrar(dados):
             conn=conn,
         )
 
-        # A aplicação não grava em HistoricoStatus; a escrita automática fica
-        # a cargo do trigger reservado ao integrante responsável.
-        encontro.status = DEVOLVIDO
-        encontro_repository.atualizar(encontro, conn=conn)
+        # O procedure troca o status e o trigger grava HistoricoStatus com o
+        # funcionário responsável pela devolução.
+        encontro_repository.atualizar_status(
+            conn, encontro.id_registro, DEVOLVIDO, id_responsavel
+        )
         objeto.status = DEVOLVIDO
         objeto_repository.atualizar(objeto, conn=conn)
 

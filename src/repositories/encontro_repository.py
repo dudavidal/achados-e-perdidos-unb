@@ -137,6 +137,30 @@ def atualizar(registro: RegistroEncontro, conn: Any | None = None) -> bool:
             cursor.close()
 
 
+def atualizar_status(
+    conn: Any,
+    id_registro: int,
+    novo_status: str,
+    id_funcionario: int | None,
+) -> None:
+    """Troca o status pelo procedure, na mesma conexão/transação.
+
+    O procedure ``sp_alterar_status_registro`` atualiza RegistroEncontro e seta
+    ``@sipa_id_funcionario``; o trigger ``tr_historico_status_registro`` usa
+    essa variável para gravar o funcionário responsável em HistoricoStatus.
+    O commit continua sendo responsabilidade de quem abriu a transação.
+    """
+    with conexao.conectar(conn) as conexao_ativa:
+        cursor = conexao_ativa.cursor()
+        try:
+            cursor.callproc(
+                "sp_alterar_status_registro",
+                (id_registro, novo_status, id_funcionario),
+            )
+        finally:
+            cursor.close()
+
+
 def excluir(id_registro: int, conn: Any | None = None) -> bool:
     """Exclui um encontro. FKs com RESTRICT podem impedir."""
     sql = "DELETE FROM RegistroEncontro WHERE id_registro = %s"

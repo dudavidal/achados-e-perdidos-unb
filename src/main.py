@@ -55,6 +55,11 @@ def paginas() -> dict[str, list[st.Page]]:
                 title="Consultas",
                 icon=":material/bar_chart:",
             ),
+            st.Page(
+                "pages/07_Objetos_do_Banco.py",
+                title="Objetos do banco",
+                icon=":material/storage:",
+            ),
         ],
     }
 

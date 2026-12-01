@@ -246,8 +246,9 @@ def analisar(id_reivindicacao, id_funcionario, aprovada, observacao=""):
         repositorio.atualizar(atual, conn=conn)
 
         if aprovada:
-            encontro.status = EM_DEVOLUCAO
-            encontro_repository.atualizar(encontro, conn=conn)
+            encontro_repository.atualizar_status(
+                conn, atual.id_registro, EM_DEVOLUCAO, id_funcionario_validado
+            )
             objeto.status = EM_DEVOLUCAO
             objeto_repository.atualizar(objeto, conn=conn)
     return id_atendimento

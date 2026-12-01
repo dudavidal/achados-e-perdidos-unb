@@ -65,12 +65,13 @@ COLLATE utf8mb4_unicode_ci;
 USE achados_e_perdidos;
 ```
 
-Considerando que o terminal foi aberto na pasta raiz do projeto, execute os scripts:
+Considerando que o terminal foi aberto na pasta raiz do projeto, execute o script que recria o banco do zero:
 
 ```sql
-SOURCE sql/01_schema.sql
-SOURCE sql/05_dados.sql
+SOURCE sql/00_recriar_banco.sql
 ```
+
+Ele executa, nesta ordem: `01_schema.sql`, `04_triggers.sql`, `05_dados.sql`, `02_views.sql` e `03_procedures.sql`. Se preferir rodar manualmente, use exatamente essa ordem.
 
 Verifique se as tabelas foram criadas:
 
@@ -126,12 +127,13 @@ COLLATE utf8mb4_unicode_ci;
 USE achados_e_perdidos;
 ```
 
-Crie as tabelas e insira os dados:
+Crie as tabelas, os triggers, os dados, as views e os procedures com:
 
 ```sql
-SOURCE /sql/01_schema.sql
-SOURCE /sql/05_dados.sql
+SOURCE /sql/00_recriar_banco.sql
 ```
+
+O script `00_recriar_banco.sql` usa caminhos relativos (`sql/...`). No container, ele funciona porque a pasta foi copiada para `/sql` e o diretório atual do cliente MySQL é `/`. Se necessário, entre com `docker exec -w / -it mysql-sipa mysql -u root -p --default-character-set=utf8mb4`.
 
 Verifique as tabelas:
 
@@ -153,13 +155,15 @@ docker start mysql-sipa
 
 ### Views, Procedures e Triggers
 
-Os arquivos abaixo estão reservados aos objetos adicionais do banco:
+Os objetos já estão implementados e são recriados pelo `sql/00_recriar_banco.sql`:
 
-- `sql/02_views.sql`
-- `sql/03_procedures.sql`
-- `sql/04_triggers.sql`
+- `sql/02_views.sql` — `vw_objetos_encontrados`, `vw_reivindicacoes_pendentes` e `vw_resumo_objetos_por_categoria`;
+- `sql/03_procedures.sql` — `sp_listar_objetos_por_status`, `sp_listar_reivindicacoes_pendentes` e `sp_alterar_status_registro`;
+- `sql/04_triggers.sql` — `tr_objeto_status_padrao`, `tr_registro_encontro_objeto` e `tr_historico_status_registro`.
 
-Após sua implementação, deverão ser executados no MySQL utilizando o comando `SOURCE`, conforme a opção de instalação escolhida.
+O trigger `tr_historico_status_registro` grava em `HistoricoStatus` sempre que o status de `RegistroEncontro` muda. O procedure `sp_alterar_status_registro` recebe `p_id_registro`, `p_status_novo` e `p_id_funcionario`; ele grava o funcionário responsável no histórico usando a variável de sessão `@sipa_id_funcionario`. A página **Objetos do banco** mostra as views, o código do procedure e o histórico preenchido pelo trigger.
+
+A ordem de carga é importante: os triggers vêm antes dos dados para sincronizar o status dos objetos 16 a 20 com os registros de encontro. O script `00_recriar_banco.sql` já faz tudo na ordem correta.
 
 ## 3. Configuração da conexão
 
@@ -217,7 +221,7 @@ SELECT id_anexo, nome_arquivo,
 FROM Anexo;
 ```
 
-Os scripts de criação das tabelas, população do banco e inserção das imagens devem ser executados na configuração inicial, evitando a duplicação dos registros.
+Os scripts de criação das tabelas, população do banco e inserção das imagens devem ser executados na configuração inicial, evitando a duplicação dos registros. Ao rodar `sql/00_recriar_banco.sql`, o banco é apagado e recriado; rode `python sql/06_inserir_anexos.py` logo depois para devolver as fotos.
 
 ## 5. Executar o sistema
 
@@ -255,12 +259,12 @@ streamlit run src/main.py
 ## Onde está cada coisa
 
 - `src/main.py` — abre o app e monta o menu.
-- `src/pages/` — telas de usuários, objetos, registros, reivindicações, cadastros auxiliares e consultas, já conectadas ao MySQL.
+- `src/pages/` — telas de usuários, objetos, registros, reivindicações, cadastros auxiliares, consultas e a página **Objetos do banco** (views, procedure e trigger), já conectadas ao MySQL.
 - `src/ui.py` e `src/ui_crud.py` — componentes visuais e o padrão de CRUD (pesquisa, filtros, tabela selecionável, cadastro/edição em diálogo e exclusão com confirmação).
 - `src/models/`, `src/services/`, `src/repositories/` e `src/database/` — camada de dados (tela → serviço → repositório → SQL).
-- `sql/` — schema, dados de teste, imagens e arquivos reservados a views/procedures/triggers.
+- `sql/` — schema, triggers, dados de teste, views, procedures, imagens e o script `00_recriar_banco.sql`, que recria tudo na ordem correta.
 
-O CRUD está implementado para usuários, funcionários, objetos, registros, reivindicações, devoluções e cadastros auxiliares. As telas mostram nomes e descrições nos seletores; as chaves primárias ficam apenas no estado interno. `Atendimento` é gravado pela análise e `HistoricoStatus` é consultado; a escrita automática do histórico depende do trigger do grupo.
+O CRUD está implementado para usuários, funcionários, objetos, registros, reivindicações, devoluções e cadastros auxiliares. As telas mostram nomes e descrições nos seletores; as chaves primárias ficam apenas no estado interno. `Atendimento` é gravado pela análise. Toda troca de status de `RegistroEncontro` feita pelo app passa por `encontro_repository.atualizar_status()`, que chama `sp_alterar_status_registro`; o trigger `tr_historico_status_registro` grava o histórico já com o funcionário responsável, inclusive nos fluxos de aprovação de reivindicação e de devolução.
 
 ## Equipe
 
