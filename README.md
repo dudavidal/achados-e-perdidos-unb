@@ -158,12 +158,12 @@ docker start mysql-sipa
 Os objetos já estão implementados e são recriados pelo `sql/00_recriar_banco.sql`:
 
 - `sql/02_views.sql` — `vw_objetos_encontrados`, `vw_reivindicacoes_pendentes` e `vw_resumo_objetos_por_categoria`;
-- `sql/03_procedures.sql` — `sp_listar_objetos_por_status`, `sp_listar_reivindicacoes_pendentes` e `sp_alterar_status_registro`;
-- `sql/04_triggers.sql` — `tr_objeto_status_padrao`, `tr_registro_encontro_objeto` e `tr_historico_status_registro`.
+- `sql/03_procedures.sql` — `sp_alterar_status_registro`;
+- `sql/04_triggers.sql` — `tr_historico_status_registro`.
 
 O trigger `tr_historico_status_registro` grava em `HistoricoStatus` sempre que o status de `RegistroEncontro` muda. O procedure `sp_alterar_status_registro` recebe `p_id_registro`, `p_status_novo` e `p_id_funcionario`; ele grava o funcionário responsável no histórico usando a variável de sessão `@sipa_id_funcionario`. A página **Objetos do banco** mostra as views, o código do procedure e o histórico preenchido pelo trigger.
 
-A ordem de carga é importante: os triggers vêm antes dos dados para sincronizar o status dos objetos 16 a 20 com os registros de encontro. O script `00_recriar_banco.sql` já faz tudo na ordem correta.
+A ordem de carga é definida pelo `sql/00_recriar_banco.sql`: tabelas, triggers, dados, views e procedures. O script já faz tudo na ordem correta.
 
 ## 3. Configuração da conexão
 
