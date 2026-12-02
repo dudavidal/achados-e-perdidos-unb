@@ -32,8 +32,7 @@ APROVADA = "Aprovada"
 RECUSADA = "Recusada"
 DEVOLVIDO = "Devolvido"
 EM_DEVOLUCAO = "Em devolução"
-SOLUCIONADO = "Solucionado"
-PERDAS_RESOLVIDAS = (DEVOLVIDO, EM_DEVOLUCAO, SOLUCIONADO)
+PERDA_EM_ABERTO = "Perda em aberto"
 
 
 def validar_objeto_para_reivindicacao(id_registro):
@@ -73,10 +72,13 @@ def validar_perda_vinculada(id_perda, id_usuario, _permitir_resolvida=False):
         raise ValueError("Nenhuma perda encontrada com esse ID.")
     if perda.id_usuario != id_usuario:
         raise ValueError("A perda vinculada deve pertencer ao solicitante.")
-    if perda.status != "Ativo":
+    if perda.status != PERDA_EM_ABERTO:
         raise ValueError(
-            "A perda vinculada deve estar ativa e pertencer ao solicitante."
+            "A perda vinculada deve estar em aberto e pertencer ao solicitante."
         )
+    objeto = objeto_repository.buscar_por_id(perda.id_objeto)
+    if objeto is not None and objeto.status in (DEVOLVIDO, EM_DEVOLUCAO):
+        raise ValueError("A perda vinculada já está em processo de devolução.")
     return perda
 
 
@@ -105,11 +107,15 @@ def listar_perdas_disponiveis(id_usuario=None):
     if not id_usuario:
         return []
     id_validado = validar_id(id_usuario, "ID do usuário reclamante")
-    return [
-        perda
-        for perda in perda_repository.listar(id_usuario=id_validado)
-        if perda.status not in PERDAS_RESOLVIDAS
-    ]
+    disponiveis = []
+    for perda in perda_repository.listar(id_usuario=id_validado):
+        if perda.status != PERDA_EM_ABERTO:
+            continue
+        objeto = objeto_repository.buscar_por_id(perda.id_objeto)
+        if objeto is not None and objeto.status in (DEVOLVIDO, EM_DEVOLUCAO):
+            continue
+        disponiveis.append(perda)
+    return disponiveis
 
 
 def listar_pendentes():

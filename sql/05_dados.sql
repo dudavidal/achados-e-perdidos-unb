@@ -88,7 +88,7 @@ INSERT INTO `Categoria` (`id_categoria`, `nome_categoria`, `descricao`) VALUES
  (12, 'Esportes e lazer', 'Bicicletas, lanternas e artigos esportivos');
 
 -- 6. Objeto (23). Status segue os valores usados pela interface:
--- Encontrado, Ativo, Em devolução e Devolvido.
+-- Encontrado, Perda em aberto, Em devolução e Devolvido.
 INSERT INTO `Objeto` (`id_objeto`, `id_categoria`, `titulo`, `descricao`, `marca`, `cor`, `status`, `data_cadastro`) VALUES
  (1, 3, 'Mochila preta', 'Mochila com duas alcas e bolso frontal', 'Wenz', 'Preta', 'Devolvido', '2026-09-22 08:30:00'),
  (2, 1, 'Celular preto', 'Smartphone com tela trincada no canto', 'Motorola', 'Preto', 'Devolvido', '2026-09-23 09:10:00'),
@@ -110,9 +110,9 @@ INSERT INTO `Objeto` (`id_objeto`, `id_categoria`, `titulo`, `descricao`, `marca
  (18, 1, 'Fone com fio', 'Fone de ouvido com conector P2', 'Philips', 'Preto', 'Encontrado', '2026-10-24 13:40:00'),
  (19, 1, 'Tablet branco', 'Tablet com capa protetora', 'Samsung', 'Branco', 'Encontrado', '2026-10-26 09:15:00'),
  (20, 3, 'Bolsa de lapis', 'Bolsa com varios compartimentos', NULL, 'Verde', 'Encontrado', '2026-10-28 16:05:00'),
- (21, 5, 'Bone azul', 'Bone com aba curta e logo bordado', 'Nike', 'Azul', 'Ativo', '2026-11-02 08:20:00'),
- (22, 5, 'Tenis branco', 'Tenis esportivo numero 39', 'Adidas', 'Branco', 'Ativo', '2026-11-04 10:45:00'),
- (23, 12, 'Bicicleta urbana', 'Bicicleta com cadeado preso no quadro', 'Caloi', 'Vermelho', 'Ativo', '2026-11-06 14:15:00');
+ (21, 5, 'Bone azul', 'Bone com aba curta e logo bordado', 'Nike', 'Azul', 'Perda em aberto', '2026-11-02 08:20:00'),
+ (22, 5, 'Tenis branco', 'Tenis esportivo numero 39', 'Adidas', 'Branco', 'Perda em aberto', '2026-11-04 10:45:00'),
+ (23, 12, 'Bicicleta urbana', 'Bicicleta com cadeado preso no quadro', 'Caloi', 'Vermelho', 'Perda em aberto', '2026-11-06 14:15:00');
 
 -- 7. RegistroEncontro (20): objetos 1 a 20, com entregas anonimas e identificadas.
 INSERT INTO `RegistroEncontro` (`id_registro`, `id_objeto`, `id_usuario_encontrou`, `id_posto`, `id_funcionario_recebeu`, `data_hora_entrega`, `local_exato_encontrado`, `status`) VALUES
@@ -139,21 +139,21 @@ INSERT INTO `RegistroEncontro` (`id_registro`, `id_objeto`, `id_usuario_encontro
 
 -- 8. RegistroPerda (15): objetos 1 a 12 (tambem encontrados) e 21 a 23 (ainda nao encontrados).
 INSERT INTO `RegistroPerda` (`id_perda`, `id_objeto`, `id_usuario`, `id_local`, `data_perda`, `descricao`, `data_registro`, `status`) VALUES
- (1, 1, 11, 2, '2026-10-01 18:20:00', 'Deixei a mochila embaixo da mesa da biblioteca', '2026-10-01 19:05:00', 'Devolvido'),
- (2, 2, 12, 1, '2026-10-03 17:40:00', 'Celular caiu do bolso no corredor', '2026-10-03 18:10:00', 'Devolvido'),
- (3, 3, 13, 3, '2026-10-05 12:15:00', 'Esqueci o fone na mesa do restaurante', '2026-10-05 12:50:00', 'Devolvido'),
- (4, 4, 14, 5, '2026-10-07 16:50:00', 'Garrafa termica ficou na sala de estudo', '2026-10-07 17:20:00', 'Devolvido'),
- (5, 5, 15, 6, '2026-10-09 19:10:00', 'Guarda-chuva esquecido na lanchonete', '2026-10-09 19:40:00', 'Devolvido'),
- (6, 6, 16, 7, '2026-10-11 13:30:00', 'Oculos deixados sobre a mesa', '2026-10-11 14:00:00', 'Devolvido'),
- (7, 7, 17, 8, '2026-10-13 15:45:00', 'Estojo esquecido apos a aula', '2026-10-13 16:15:00', 'Devolvido'),
- (8, 8, 18, 9, '2026-10-15 18:00:00', 'Calculadora ficou na sala do Bloco G1', '2026-10-15 18:30:00', 'Devolvido'),
- (9, 9, 19, 10, '2026-10-17 11:25:00', 'Chaves perdidas no patio', '2026-10-17 12:00:00', 'Em devolução'),
- (10, 10, 20, 11, '2026-10-19 17:50:00', 'Casaco esquecido no laboratorio', '2026-10-19 18:20:00', 'Em devolução'),
- (11, 11, 11, 12, '2026-10-22 14:40:00', 'Carteira deixada na cantina', '2026-10-22 15:10:00', 'Encontrado'),
- (12, 12, 12, 13, '2026-10-25 16:20:00', 'Carregador esquecido na entrada', '2026-10-25 16:55:00', 'Encontrado'),
- (13, 21, 13, 14, '2026-11-03 09:15:00', 'Bone deixado na biblioteca', '2026-11-03 10:00:00', 'Ativo'),
- (14, 22, 14, 15, '2026-11-05 15:40:00', 'Tenis esquecido na sala de aula', '2026-11-05 16:20:00', 'Ativo'),
- (15, 23, 15, 16, '2026-11-07 11:05:00', 'Bicicleta deixada perto da quadra', '2026-11-07 12:00:00', 'Ativo');
+ (1, 1, 11, 2, '2026-10-01 18:20:00', 'Deixei a mochila embaixo da mesa da biblioteca', '2026-10-01 19:05:00', 'Perda devolvida'),
+ (2, 2, 12, 1, '2026-10-03 17:40:00', 'Celular caiu do bolso no corredor', '2026-10-03 18:10:00', 'Perda devolvida'),
+ (3, 3, 13, 3, '2026-10-05 12:15:00', 'Esqueci o fone na mesa do restaurante', '2026-10-05 12:50:00', 'Perda devolvida'),
+ (4, 4, 14, 5, '2026-10-07 16:50:00', 'Garrafa termica ficou na sala de estudo', '2026-10-07 17:20:00', 'Perda devolvida'),
+ (5, 5, 15, 6, '2026-10-09 19:10:00', 'Guarda-chuva esquecido na lanchonete', '2026-10-09 19:40:00', 'Perda devolvida'),
+ (6, 6, 16, 7, '2026-10-11 13:30:00', 'Oculos deixados sobre a mesa', '2026-10-11 14:00:00', 'Perda devolvida'),
+ (7, 7, 17, 8, '2026-10-13 15:45:00', 'Estojo esquecido apos a aula', '2026-10-13 16:15:00', 'Perda devolvida'),
+ (8, 8, 18, 9, '2026-10-15 18:00:00', 'Calculadora ficou na sala do Bloco G1', '2026-10-15 18:30:00', 'Perda devolvida'),
+ (9, 9, 19, 10, '2026-10-17 11:25:00', 'Chaves perdidas no patio', '2026-10-17 12:00:00', 'Perda em aberto'),
+ (10, 10, 20, 11, '2026-10-19 17:50:00', 'Casaco esquecido no laboratorio', '2026-10-19 18:20:00', 'Perda em aberto'),
+ (11, 11, 11, 12, '2026-10-22 14:40:00', 'Carteira deixada na cantina', '2026-10-22 15:10:00', 'Perda em aberto'),
+ (12, 12, 12, 13, '2026-10-25 16:20:00', 'Carregador esquecido na entrada', '2026-10-25 16:55:00', 'Perda em aberto'),
+ (13, 21, 13, 14, '2026-11-03 09:15:00', 'Bone deixado na biblioteca', '2026-11-03 10:00:00', 'Perda em aberto'),
+ (14, 22, 14, 15, '2026-11-05 15:40:00', 'Tenis esquecido na sala de aula', '2026-11-05 16:20:00', 'Perda em aberto'),
+ (15, 23, 15, 16, '2026-11-07 11:05:00', 'Bicicleta deixada perto da quadra', '2026-11-07 12:00:00', 'Perda em aberto');
 
 -- 9. Reivindicacao (15): 10 aprovadas, 2 recusadas e 3 pendentes.
 -- So as aprovadas geram devolucao. Tres solicitacoes nao tem perda vinculada.

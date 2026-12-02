@@ -281,7 +281,7 @@ campos_perda_criar = dados_objeto + [
     ui_crud.Campo("data_perda", "Data da perda", tipo="data", valor_fixo=date.today()),
     ui_crud.Campo("observacao", "Observações", tipo="area", max_chars=65535),
     ui_crud.Campo(
-        "status", "Status", tipo="fixo", oculto=True, valor_fixo="Ativo"
+        "status", "Status", tipo="fixo", oculto=True, valor_fixo="Perda em aberto"
     ),
 ]
 

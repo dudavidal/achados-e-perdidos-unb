@@ -28,7 +28,7 @@ def registrar(dados):
     O id gerado para o Objeto vira a FK do registro. Qualquer falha reverte
     tudo, sem objeto órfão. Devolve (id_objeto, id_perda).
     """
-    objeto = objeto_service.montar_objeto({**dados, "status": "Ativo"})
+    objeto = objeto_service.montar_objeto({**dados, "status": "Perda em aberto"})
     if not dados.get("data_perda"):
         raise ValueError("Informe a data da perda.")
     perda = RegistroPerda(

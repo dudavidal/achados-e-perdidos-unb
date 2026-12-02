@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS `RegistroPerda` (
  `data_perda` TIMESTAMP NOT NULL,
  `descricao` TEXT,
  `data_registro` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
- `status` VARCHAR(30) NOT NULL DEFAULT 'Ativo',
+ `status` VARCHAR(30) NOT NULL DEFAULT 'Perda em aberto',
  CONSTRAINT `fk_perda_obj` FOREIGN KEY (`id_objeto`) REFERENCES `Objeto`
 (`id_objeto`)
  ON UPDATE CASCADE ON DELETE RESTRICT,

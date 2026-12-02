@@ -59,7 +59,6 @@ with ui.cartao("inicio_passos"):
         "3. Registre objetos, perdas e encontros.\n"
         "4. Acompanhe reivindicações, devoluções e consultas."
     )
-    st.caption("Use o menu lateral para alternar entre as áreas.")
 
 with st.container(key="inicio_secao_areas"):
     st.subheader("Áreas do sistema", anchor=False)

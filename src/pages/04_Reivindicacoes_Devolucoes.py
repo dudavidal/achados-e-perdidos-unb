@@ -411,7 +411,7 @@ with aba_devolucao:
         st.caption(
             "A listagem traz somente reivindicações aprovadas que ainda não "
             "possuem devolução. Ao registrar, objeto e encontro viram 'Devolvido' "
-            "e a perda vinculada vira 'Solucionado'."
+            "e a perda vinculada vira 'Perda devolvida'."
         )
         id_devolucao_reiv = ui_crud.seletor(
             "Reivindicação aprovada",
@@ -451,7 +451,6 @@ with aba_devolucao:
 with aba_historico_reivindicacoes:
     with ui.cartao("historico_reivindicacoes"):
         st.subheader("Histórico de reivindicações", anchor=False)
-        st.caption("Todas as reivindicações, independentemente do status.")
         tabela_historico(
             listar_reivindicacoes(),
             ["Reclamante", "Objeto", "Comprovação", "Análise", "Solicitação"],
@@ -560,7 +559,6 @@ with aba_historico_devolucoes:
 with aba_objetos:
     with ui.cartao("consulta_objetos_reivindicacoes"):
         st.subheader("Consulta de objetos", anchor=False)
-        st.caption("Todos os objetos cadastrados, com filtro por status.")
         status_objeto = st.selectbox(
             "Status", ["Todos"] + ui.STATUS_OBJETO, key="reiv_objetos_status"
         )

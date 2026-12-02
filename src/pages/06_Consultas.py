@@ -216,7 +216,6 @@ with aba_consultas:
 
     with ui.cartao("resultado_objetos"):
         st.subheader("Objetos", anchor=False)
-        st.caption("Todos os objetos cadastrados; use os filtros acima para reduzir a lista.")
         mostrar(
             resultados.get("objetos", []),
             ["ID", "Título", "Descrição", "Categoria", "Marca", "Cor", "Status", "Cadastro"],

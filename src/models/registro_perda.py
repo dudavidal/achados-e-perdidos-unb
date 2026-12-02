@@ -25,7 +25,7 @@ class RegistroPerda:
     data_perda: datetime | None = None
     descricao: str | None = None
     data_registro: datetime | None = None
-    status: str = "Ativo"
+    status: str = "Perda em aberto"
 
     @classmethod
     def from_row(cls, row: dict[str, Any]) -> "RegistroPerda":
@@ -38,7 +38,7 @@ class RegistroPerda:
             data_perda=row.get("data_perda"),
             descricao=row.get("descricao") or None,
             data_registro=row.get("data_registro"),
-            status=row.get("status") or "Ativo",
+            status=row.get("status") or "Perda em aberto",
         )
 
     def to_dict(self) -> dict[str, Any]:

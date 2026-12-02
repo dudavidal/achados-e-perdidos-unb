@@ -499,10 +499,7 @@ def crud(cfg: ConfigCRUD) -> None:
             st.error(f"Não foi possível listar: {mensagem_erro_banco(erro)}")
             visiveis = []
 
-        st.caption(
-            f"{len(visiveis)} de {len(registros)} registro(s) — "
-            "selecione uma linha para editar ou excluir."
-        )
+        st.caption(f"{len(visiveis)} de {len(registros)} registro(s).")
         novo = (
             st.button(
                 "Cadastrar",
@@ -543,8 +540,6 @@ def crud(cfg: ConfigCRUD) -> None:
                             )
                         if cfg.detalhes_extras is not None:
                             cfg.detalhes_extras(selecionado)
-            else:
-                st.caption("Clique em uma linha da tabela para habilitar as ações.")
         else:
             ui.tabela_vazia(cfg.colunas, cfg.mensagem_vazia)
 

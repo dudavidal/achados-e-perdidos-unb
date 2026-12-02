@@ -15,7 +15,7 @@ from services.objeto_service import montar_anexo
 
 NAO_ENCONTRADO = "Nenhuma devolução encontrada com esse ID."
 DEVOLVIDO = "Devolvido"
-SOLUCIONADO = "Solucionado"
+PERDA_DEVOLVIDA = "Perda devolvida"
 
 
 def validar_pode_devolver(id_reivindicacao, conn=None):
@@ -128,7 +128,7 @@ def registrar(dados):
         if reivindicacao.id_perda:
             perda = perda_repository.buscar_por_id(reivindicacao.id_perda, conn=conn)
             if perda is not None:
-                perda.status = SOLUCIONADO
+                perda.status = PERDA_DEVOLVIDA
                 perda_repository.atualizar(perda, conn=conn)
     return id_devolucao
 
