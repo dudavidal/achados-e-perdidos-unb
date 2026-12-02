@@ -133,9 +133,29 @@ def _avisar(cfg: ConfigCRUD, mensagem: str, tipo: str = "ok") -> None:
     st.session_state.pop(f"selecao_{cfg.chave}", None)
 
 
+def _limpar_formulario_por_chave(chave_cfg: str) -> None:
+    """Descarta o estado dos widgets dos formulários de criar/editar.
+
+    A chave de cada widget é a mesma para qualquer registro (o prefixo só
+    distingue criar de editar). Sem limpar, ao abrir a edição de outro
+    registro o formulário reaproveitaria o valor do registro anterior.
+    """
+    prefixos = (f"ui_crud_{chave_cfg}_form_novo", f"ui_crud_{chave_cfg}_form_edicao")
+    for chave in list(st.session_state.keys()):
+        if isinstance(chave, str) and chave.startswith(prefixos):
+            del st.session_state[chave]
+
+
+def _limpar_formulario(cfg: ConfigCRUD) -> None:
+    _limpar_formulario_por_chave(cfg.chave)
+
+
 def _abrir_dialogo(
     cfg: ConfigCRUD, acao: str, registro_id: Any = None, descricao: str = ""
 ) -> None:
+    # Abre sempre com o formulário limpo: os valores atuais do registro são
+    # recarregados por _formulario, sem herdar a edição anterior.
+    _limpar_formulario(cfg)
     if acao == "excluir":
         st.session_state.pop(_chave_estado(cfg, "confirmacao"), None)
     st.session_state[_chave_estado(cfg, "dialogo")] = (acao, registro_id, descricao)
@@ -144,6 +164,7 @@ def _abrir_dialogo(
 def _fechar_dialogo(cfg: ConfigCRUD) -> None:
     st.session_state.pop(_chave_estado(cfg, "dialogo"), None)
     st.session_state.pop("ui_crud_dialogo_chave_atual", None)
+    _limpar_formulario(cfg)
 
 
 def _dismiss_dialogo() -> None:
@@ -151,6 +172,7 @@ def _dismiss_dialogo() -> None:
     chave = st.session_state.pop("ui_crud_dialogo_chave_atual", None)
     if chave:
         st.session_state.pop(f"ui_crud_{chave}_dialogo", None)
+        _limpar_formulario_por_chave(chave)
 
 
 def _renderizar_filtros(cfg: ConfigCRUD) -> dict[str, Any]:
@@ -272,16 +294,25 @@ def _renderizar_campo(campo: Campo, atual: dict[str, Any] | None, prefixo: str) 
             else:
                 st.warning(f"Nenhuma opção disponível para {campo.rotulo.lower()}.")
                 return
-        if chave not in st.session_state:
-            st.session_state[chave] = (
-                valor if valor in opcoes else (None if campo.permitir_vazio else opcoes[0])
-            )
-        elif st.session_state[chave] not in opcoes:
-            st.session_state[chave] = None if campo.permitir_vazio else opcoes[0]
+        # Valor exibido: o que já está no estado do widget (edição em
+        # andamento) ou, na primeira renderização, o valor do registro.
+        # Passamos apenas `index`; sem espelhar o mesmo valor em
+        # st.session_state, que é a inicialização duplicada acusada pelo
+        # Streamlit. Se a opção guardada deixou de existir (por exemplo, ao
+        # trocar de registro ou recarregar as opções), descartamos a entrada
+        # para o `index` voltar a valer.
+        if chave in st.session_state and st.session_state[chave] not in opcoes:
+            del st.session_state[chave]
+        if chave in st.session_state:
+            desejado = st.session_state[chave]
+        elif valor in opcoes:
+            desejado = valor
+        else:
+            desejado = None if campo.permitir_vazio else opcoes[0]
         st.selectbox(
             rotulo,
             opcoes,
-            index=opcoes.index(st.session_state[chave]),
+            index=opcoes.index(desejado),
             format_func=lambda item: (
                 "— Nenhum —" if item is None else rotulos.get(item, str(item))
             ),

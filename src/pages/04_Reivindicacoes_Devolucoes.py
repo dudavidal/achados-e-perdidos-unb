@@ -157,8 +157,15 @@ def opcoes_devolucoes():
 
 
 def opcoes_anexos():
+    """Apenas comprovantes: anexos vinculados a uma devolução.
+
+    Fotos de objetos também ficam na tabela Anexo, mas com id_devolucao nulo;
+    elas não devem aparecer no seletor de comprovantes.
+    """
     return [
-        (anexo.id_anexo, anexo.nome_arquivo) for anexo in anexo_service.listar()
+        (anexo.id_anexo, anexo.nome_arquivo)
+        for anexo in anexo_service.listar()
+        if anexo.id_devolucao is not None
     ]
 
 
