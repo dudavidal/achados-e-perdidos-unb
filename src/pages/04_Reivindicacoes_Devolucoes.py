@@ -20,11 +20,14 @@ import ui
 import ui_crud
 from services import (
     anexo_service,
+    categoria_service,
     devolucao_service,
     encontro_service,
     funcionario_service,
+    local_service,
     objeto_service,
     perda_service,
+    posto_coleta_service,
     reivindicacao_service,
     usuario_service,
 )
@@ -280,6 +283,167 @@ def registrar_devolucao_validado(dados):
     return devolucao_service.registrar(dados)
 
 
+def _valor_ou_traco(valor):
+    return str(valor) if valor not in (None, "") else "—"
+
+
+def carregar_detalhes_analise(id_reivindicacao):
+    """Reúne encontro, objeto encontrado e perda vinculada para a análise."""
+    reivindicacao = reivindicacao_service.buscar(id_reivindicacao)
+    reclamante = usuario_service.buscar(reivindicacao.id_usuario_reclamante)
+    encontro = encontro_service.buscar(reivindicacao.id_registro)
+    objeto_encontrado = objeto_service.buscar(encontro.id_objeto)
+    categoria = categoria_service.buscar(objeto_encontrado.id_categoria)
+    posto = posto_coleta_service.buscar(encontro.id_posto)
+    fotos_encontrado = objeto_service.listar_fotos(objeto_encontrado.id_objeto)
+
+    perda = None
+    objeto_perdido = None
+    local_perda = None
+    fotos_perdido = []
+    if reivindicacao.id_perda:
+        perda = perda_service.buscar(reivindicacao.id_perda)
+        objeto_perdido = objeto_service.buscar(perda.id_objeto)
+        local_perda = local_service.buscar(perda.id_local)
+        fotos_perdido = objeto_service.listar_fotos(perda.id_objeto)
+
+    return {
+        "reivindicacao": reivindicacao,
+        "reclamante": reclamante,
+        "encontro": encontro,
+        "objeto_encontrado": objeto_encontrado,
+        "categoria": categoria,
+        "posto": posto,
+        "fotos_encontrado": fotos_encontrado,
+        "perda": perda,
+        "objeto_perdido": objeto_perdido,
+        "local_perda": local_perda,
+        "fotos_perdido": fotos_perdido,
+    }
+
+
+def mostrar_detalhes_analise(id_reivindicacao):
+    """Mostra lado a lado o objeto encontrado e a perda declarada."""
+    detalhes = executar(
+        "carregar os detalhes da reivindicação",
+        carregar_detalhes_analise,
+        id_reivindicacao,
+    )
+    if not detalhes:
+        return
+
+    reivindicacao = detalhes["reivindicacao"]
+    reclamante = detalhes["reclamante"]
+    encontro = detalhes["encontro"]
+    objeto = detalhes["objeto_encontrado"]
+    categoria = detalhes["categoria"]
+    posto = detalhes["posto"]
+    perda = detalhes["perda"]
+
+    nome_reclamante = (
+        reclamante.nome if reclamante else reivindicacao.id_usuario_reclamante
+    )
+    st.markdown(f"**Reclamante:** {nome_reclamante}")
+    st.markdown("**Comprovação apresentada:**")
+    st.write(reivindicacao.descricao_comprovacao or "—")
+
+    if perda is None:
+        st.info(
+            "Sem perda vinculada. A análise usa apenas a comprovação e a foto "
+            "do objeto encontrado."
+        )
+    else:
+        st.success(
+            "Perda vinculada encontrada. Confira se descrição, local e foto "
+            "correspondem ao objeto encontrado."
+        )
+
+    col_encontrado, col_perda = st.columns(2)
+
+    with col_encontrado:
+        st.subheader("Objeto encontrado", anchor=False)
+        st.table(
+            {
+                "Título": _valor_ou_traco(objeto.titulo),
+                "Descrição": _valor_ou_traco(objeto.descricao),
+                "Categoria": _valor_ou_traco(
+                    categoria.nome_categoria if categoria else None
+                ),
+                "Marca": _valor_ou_traco(objeto.marca),
+                "Cor": _valor_ou_traco(objeto.cor),
+                "Status": _valor_ou_traco(encontro.status),
+                "Posto de coleta": _valor_ou_traco(
+                    posto.nome_posto if posto else encontro.id_posto
+                ),
+                "Local exato": _valor_ou_traco(encontro.local_exato_encontrado),
+                "Data da entrega": _valor_ou_traco(encontro.data_hora_entrega),
+            },
+            border="horizontal",
+            width="stretch",
+            alt="Dados do objeto encontrado",
+        )
+        if detalhes["fotos_encontrado"]:
+            st.caption("Fotos do objeto encontrado")
+            for foto in detalhes["fotos_encontrado"]:
+                ui.visualizar_anexo(
+                    foto,
+                    key_prefix=(
+                        f"analise_encontrado_{reivindicacao.id_reivindicacao}"
+                    ),
+                )
+        else:
+            st.caption("Sem foto cadastrada para o objeto encontrado.")
+
+    with col_perda:
+        st.subheader("Perda declarada", anchor=False)
+        if perda is None:
+            st.caption(
+                "Nenhum registro de perda foi vinculado a esta reivindicação."
+            )
+        else:
+            objeto_perdido = detalhes["objeto_perdido"]
+            local = detalhes["local_perda"]
+            st.table(
+                {
+                    "Data da perda": _valor_ou_traco(perda.data_perda),
+                    "Local": _valor_ou_traco(
+                        f"{local.campus} · {local.bloco_predio}" if local else None
+                    ),
+                    "Status da perda": _valor_ou_traco(perda.status),
+                    "Descrição": _valor_ou_traco(perda.descricao),
+                    "Objeto perdido": _valor_ou_traco(
+                        objeto_perdido.titulo if objeto_perdido else None
+                    ),
+                    "Marca": _valor_ou_traco(
+                        objeto_perdido.marca if objeto_perdido else None
+                    ),
+                    "Cor": _valor_ou_traco(
+                        objeto_perdido.cor if objeto_perdido else None
+                    ),
+                },
+                border="horizontal",
+                width="stretch",
+                alt="Dados da perda vinculada",
+            )
+            mesmo_objeto = perda.id_objeto == encontro.id_objeto
+            if mesmo_objeto:
+                st.caption(
+                    "A perda se refere ao mesmo objeto do encontro; as fotos "
+                    "já estão ao lado."
+                )
+            elif detalhes["fotos_perdido"]:
+                st.caption("Fotos do objeto perdido")
+                for foto in detalhes["fotos_perdido"]:
+                    ui.visualizar_anexo(
+                        foto,
+                        key_prefix=(
+                            f"analise_perdido_{reivindicacao.id_reivindicacao}"
+                        ),
+                    )
+            else:
+                st.caption("Sem foto cadastrada para o objeto perdido.")
+
+
 campos_reivindicacao = [
     ui_crud.Campo(
         "id_registro", "Encontro", tipo="opcoes", obrigatorio=True,
@@ -373,6 +537,8 @@ with aba_analise:
             "reiv_analise_id",
             "— Selecione uma solicitação pendente —",
         )
+        if id_analise is not None:
+            mostrar_detalhes_analise(id_analise)
         id_func_analise = ui_crud.seletor(
             "Funcionário que analisou", opcoes_funcionarios, "reiv_analise_func"
         )

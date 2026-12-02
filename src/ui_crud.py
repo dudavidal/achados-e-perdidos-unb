@@ -523,7 +523,9 @@ def crud(cfg: ConfigCRUD) -> None:
                 alt=f"Tabela de {cfg.titulo.lower()}",
             )
             linhas = estado.selection.rows
-            if linhas:
+            # A seleção pode ficar apontando para uma linha que deixou de
+            # existir depois de um filtro, busca ou exclusão.
+            if linhas and 0 <= linhas[0] < len(visiveis):
                 selecionado = visiveis[linhas[0]]
                 st.info(f"Selecionado: **{selecionado.dados.get(cfg.colunas[0])}**")
                 if selecionado.detalhes or cfg.detalhes_extras is not None:

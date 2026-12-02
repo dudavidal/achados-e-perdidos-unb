@@ -1,8 +1,10 @@
-# Fotografias dos objetos
+# Fotografias dos objetos e comprovantes de devolução
 
 Coloque aqui as imagens que serão anexadas ao banco. O conteúdo do arquivo é gravado como binário na coluna `LONGBLOB` da tabela `Anexo` pelo script `sql/06_inserir_anexos.py`.
 
-## Arquivos esperados
+As fotos de objeto preenchem `id_objeto` e deixam `id_devolucao` nulo. Os comprovantes de devolução fazem o contrário: preenchem `id_devolucao` e deixam `id_objeto` nulo.
+
+## Fotos dos objetos
 
 | Arquivo | Objeto | ID |
 |---|---|---:|
@@ -22,10 +24,20 @@ Coloque aqui as imagens que serão anexadas ao banco. O conteúdo do arquivo é 
 | `relogio_pulso.jpg` | Relógio de pulso | 14 |
 | `livro_programacao.jpg` | Livro de programação | 15 |
 
+## Comprovantes de devolução
+
+| Arquivo | Devolução | Reivindicação | Objeto |
+|---|---|---:|---|
+| `comprovante_devolucao_1.jpg` | 1 | 1 | Mochila preta |
+| `comprovante_devolucao_2.jpg` | 2 | 2 | Celular preto |
+| `comprovante_devolucao_3.jpg` | 3 | 3 | Fone de ouvido sem fio |
+
+Os comprovantes usam `id_devolucao` (IDs 1, 2 e 3 já existem na carga de `05_dados.sql`).
+
 ## Como usar
 
 1. Rode `sql/01_schema.sql` e `sql/05_dados.sql` no MySQL.
-2. Coloque as fotos nesta pasta com os nomes exatos da tabela.
+2. Coloque as fotos e os comprovantes nesta pasta com os nomes exatos da tabela.
 3. Configure `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` e `DB_NAME`.
 4. Execute, na raiz do projeto:
 

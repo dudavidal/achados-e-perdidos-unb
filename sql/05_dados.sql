@@ -249,6 +249,9 @@ COMMIT;
 -- 13. Anexo: sem registros neste arquivo.
 -- O script sql/06_inserir_anexos.py le as imagens de sql/anexos/ e grava o
 -- conteudo binario real na coluna LONGBLOB. Mapeamento usado pelo script:
+--   comprovante_devolucao_1.jpg -> Devolucao 1
+--   comprovante_devolucao_2.jpg -> Devolucao 2
+--   comprovante_devolucao_3.jpg -> Devolucao 3
 --   mochila_preta.jpg       -> Objeto 1
 --   celular_preto.jpg       -> Objeto 2
 --   fone_bluetooth.jpg      -> Objeto 3
@@ -336,10 +339,15 @@ UNION ALL SELECT 'Historico sem encontro', COUNT(*) FROM HistoricoStatus h LEFT 
 UNION ALL SELECT 'Devolucao sem aprovacao', COUNT(*) FROM Devolucao d JOIN Reivindicacao r ON r.id_reivindicacao = d.id_reivindicacao WHERE r.status_analise <> 'Aprovada'
 UNION ALL SELECT 'Anexo sem destino', COUNT(*) FROM Anexo a WHERE a.id_objeto IS NULL AND a.id_devolucao IS NULL;
 
--- Q8. Quantidade de anexos armazenados (0 ate rodar o script das imagens).
+-- Q8. Quantidade de anexos armazenados (0 ate rodar o script dos anexos).
 SELECT COUNT(*) AS anexos_armazenados,
        SUM(CASE WHEN arquivo IS NOT NULL THEN 1 ELSE 0 END) AS com_conteudo_binario
 FROM Anexo;
+
+-- Q8b. Comprovantes de devolucao (id_devolucao preenchido).
+SELECT COUNT(*) AS comprovantes_devolucao
+FROM Anexo
+WHERE id_devolucao IS NOT NULL;
 
 -- Q9. Tamanho em bytes dos arquivos binarios inseridos.
 SELECT COALESCE(SUM(OCTET_LENGTH(arquivo)), 0) AS total_bytes,

@@ -8,7 +8,7 @@
 -- No Docker, com a pasta copiada para /sql e o diretório atual em /:
 --   SOURCE /sql/00_recriar_banco.sql;
 --
--- Depois de recriar o banco, rode novamente as imagens:
+-- Depois de recriar o banco, rode novamente as fotos e os comprovantes:
 --   python sql/06_inserir_anexos.py
 
 SET NAMES utf8mb4;
