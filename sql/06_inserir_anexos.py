@@ -1,7 +1,8 @@
 """Insere em Anexo as fotos dos objetos e os comprovantes de devolução.
 
-Os arquivos ficam em sql/anexos/. Este script lê cada arquivo em modo binário
-e grava os bytes na coluna LONGBLOB. Arquivos ausentes são apenas informados.
+As fotos ficam em sql/anexos/ e os comprovantes em sql/anexos/comprovantes/.
+Este script lê cada arquivo em modo binário e grava os bytes na coluna
+LONGBLOB. Arquivos ausentes são apenas informados.
 Execute depois de sql/05_dados.sql.
 """
 
@@ -16,6 +17,7 @@ if str(SRC_DIR) not in sys.path:
 from database import conexao
 
 PASTA_ANEXOS = Path(__file__).resolve().parent / "anexos"
+PASTA_COMPROVANTES = PASTA_ANEXOS / "comprovantes"
 
 # Fotos de objeto: nome do arquivo -> (id_objeto, tipo_arquivo).
 # Mapeamento explícito para não depender de interpretação do nome e nem de
@@ -39,6 +41,7 @@ IMAGENS = {
 }
 
 # Comprovantes de devolução: nome do arquivo -> (id_devolucao, tipo_arquivo).
+# Os arquivos ficam em sql/anexos/comprovantes/.
 # As devoluções 1, 2 e 3 já existem em sql/05_dados.sql.
 COMPROVANTES = {
     "comprovante_devolucao_1.jpg": (1, "image/jpeg"),
@@ -62,9 +65,9 @@ SQL_ATUALIZAR = (
 )
 
 
-def _gravar(cursor, nome_arquivo, id_objeto, id_devolucao, tipo_arquivo):
+def _gravar(cursor, pasta, nome_arquivo, id_objeto, id_devolucao, tipo_arquivo):
     """Grava ou atualiza um anexo. Devolve (situacao, tamanho)."""
-    caminho = PASTA_ANEXOS / nome_arquivo
+    caminho = pasta / nome_arquivo
     if not caminho.is_file():
         return "ausente", None
 
@@ -106,6 +109,9 @@ def main() -> None:
         print(f"Pasta nao encontrada: {PASTA_ANEXOS}")
         return
 
+    if not PASTA_COMPROVANTES.is_dir():
+        print(f"Pasta de comprovantes nao encontrada: {PASTA_COMPROVANTES}")
+
     resultados = {
         "inserido": [],
         "atualizado": [],
@@ -118,7 +124,8 @@ def main() -> None:
         try:
             for nome_arquivo, (id_objeto, tipo_arquivo) in IMAGENS.items():
                 situacao, tamanho = _gravar(
-                    cursor, nome_arquivo, id_objeto, None, tipo_arquivo
+                    cursor, PASTA_ANEXOS, nome_arquivo, id_objeto, None,
+                    tipo_arquivo
                 )
                 resultados[situacao].append(
                     (nome_arquivo, f"Objeto {id_objeto}", tamanho)
@@ -126,7 +133,8 @@ def main() -> None:
 
             for nome_arquivo, (id_devolucao, tipo_arquivo) in COMPROVANTES.items():
                 situacao, tamanho = _gravar(
-                    cursor, nome_arquivo, None, id_devolucao, tipo_arquivo
+                    cursor, PASTA_COMPROVANTES, nome_arquivo, None,
+                    id_devolucao, tipo_arquivo
                 )
                 resultados[situacao].append(
                     (nome_arquivo, f"Devolucao {id_devolucao}", tamanho)

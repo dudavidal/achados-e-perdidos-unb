@@ -249,6 +249,7 @@ COMMIT;
 -- 13. Anexo: sem registros neste arquivo.
 -- O script sql/06_inserir_anexos.py le as imagens de sql/anexos/ e grava o
 -- conteudo binario real na coluna LONGBLOB. Mapeamento usado pelo script:
+--   (comprovantes em sql/anexos/comprovantes/)
 --   comprovante_devolucao_1.jpg -> Devolucao 1
 --   comprovante_devolucao_2.jpg -> Devolucao 2
 --   comprovante_devolucao_3.jpg -> Devolucao 3
